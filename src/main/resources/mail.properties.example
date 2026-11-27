@@ -1,0 +1,10 @@
+# Cau hinh SMTP Gmail - Club Management (Dung cho chuc nang Quen mat khau / OTP)
+# Copy file nay thanh mail.properties va dien Gmail + App Password (16 ky tu) cua ban
+
+mail.smtp.host=smtp.gmail.com
+mail.smtp.port=587
+mail.smtp.auth=true
+mail.smtp.starttls.enable=true
+mail.username=tranleminh1410@gmail.com
+mail.password=1410Minh
+mail.from.name=CLB CTXH DUT
