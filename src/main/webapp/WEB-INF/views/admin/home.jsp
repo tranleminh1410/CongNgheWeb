@@ -73,6 +73,12 @@
                 (<c:out value="${pendingApplications}" />)
               </c:if>
             </a>
+            <a href="${pageContext.request.contextPath}/admin/activities" class="btn-outline btn-sm" style="text-decoration:none">
+              <i class="fa-solid fa-heart"></i> Quản lý hoạt động
+            </a>
+            <a href="${pageContext.request.contextPath}/admin/posts" class="btn-outline btn-sm" style="text-decoration:none">
+              <i class="fa-solid fa-newspaper"></i> Quản lý tin tức
+            </a>
             <a href="${pageContext.request.contextPath}/profile" class="btn-outline btn-sm" style="text-decoration:none">
               <i class="fa-solid fa-id-card"></i> Hồ sơ cá nhân
             </a>
