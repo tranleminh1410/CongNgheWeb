@@ -79,9 +79,6 @@
             <a href="${pageContext.request.contextPath}/admin/posts" class="btn-outline btn-sm" style="text-decoration:none">
               <i class="fa-solid fa-newspaper"></i> Quản lý tin tức
             </a>
-            <a href="${pageContext.request.contextPath}/profile" class="btn-outline btn-sm" style="text-decoration:none">
-              <i class="fa-solid fa-id-card"></i> Hồ sơ cá nhân
-            </a>
           </div>
         </div>
       </main>

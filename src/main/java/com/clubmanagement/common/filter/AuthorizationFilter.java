@@ -41,7 +41,7 @@ public class AuthorizationFilter implements Filter {
         }
 
         if (loginUser == null) {
-            resp.sendRedirect(req.getContextPath() + "/login");
+            resp.sendRedirect(req.getContextPath() + "/login?auth=1");
             return;
         }
 

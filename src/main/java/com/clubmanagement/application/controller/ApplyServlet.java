@@ -24,6 +24,8 @@ public class ApplyServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
+    private static final String FLASH_SUBMITTED_APP = "applySubmittedApp";
+
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
@@ -37,6 +39,15 @@ public class ApplyServlet extends HttpServlet {
 
         HttpSession session = request.getSession(true);
         request.setAttribute("csrfToken", CsrfTokenUtil.getOrCreateToken(session));
+
+        if ("1".equals(request.getParameter("submitted"))) {
+            Object submitted = session.getAttribute(FLASH_SUBMITTED_APP);
+            if (submitted instanceof MemberApplication app) {
+                request.setAttribute("submittedSuccess", Boolean.TRUE);
+                request.setAttribute("submittedApp", app);
+                session.removeAttribute(FLASH_SUBMITTED_APP);
+            }
+        }
 
         request.getRequestDispatcher("/WEB-INF/views/application/apply.jsp")
                 .forward(request, response);
@@ -118,10 +129,8 @@ public class ApplyServlet extends HttpServlet {
 
             applicationDAO.insert(app);
 
-            request.setAttribute("submittedSuccess", Boolean.TRUE);
-            request.setAttribute("submittedApp", app);
-            request.getRequestDispatcher("/WEB-INF/views/application/apply.jsp")
-                    .forward(request, response);
+            session.setAttribute(FLASH_SUBMITTED_APP, app);
+            response.sendRedirect(request.getContextPath() + "/apply?submitted=1");
 
         } catch (SQLException e) {
             throw new ServletException("Loi khi luu ho so dang ky thanh vien", e);

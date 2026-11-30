@@ -181,14 +181,14 @@
 
   <!-- MODAL VIET BAI MOI -->
   <div class="modal-overlay" id="createPostModal">
-    <div class="modal" style="max-width:660px">
+    <div class="modal" style="max-width:660px;max-height:90vh;overflow-y:auto">
       <div class="modal-header">
         <span style="font-size:17px;font-weight:800">
           <i class="fa-solid fa-pen-nib" style="color:#e8213a"></i> Viết bài tin tức mới
         </span>
         <button type="button" class="modal-close" onclick="closeCreatePostModal()">✕</button>
       </div>
-      <form method="post" action="${pageContext.request.contextPath}/admin/posts">
+      <form method="post" action="${pageContext.request.contextPath}/admin/posts" enctype="multipart/form-data" onsubmit="return validatePostForm(this)">
         <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
         <input type="hidden" name="action" value="create">
 
@@ -213,8 +213,26 @@
 
         <div class="m-grid-2">
           <div class="m-field">
-            <label>URL ảnh bìa (tùy chọn)</label>
-            <input name="coverImageUrl" class="form-control" placeholder="https://... hoặc /club-management/assets/images/...">
+            <label>Ảnh bìa (tùy chọn, tối đa 5MB)</label>
+            <input id="createPostCoverInput"
+                   name="coverImageFile"
+                   type="file"
+                   class="form-control"
+                   accept="image/jpeg,image/png,image/webp,image/gif"
+                   onchange="previewCoverImage(this, 'createPostCoverPreviewWrap', 'createPostCoverPreviewImg')">
+            <div id="createPostCoverPreviewWrap" style="display:none;margin-top:10px">
+              <img id="createPostCoverPreviewImg"
+                   src=""
+                   alt="Xem trước ảnh bìa"
+                   style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0">
+              <div style="margin-top:6px">
+                <button type="button"
+                        class="btn-outline btn-sm"
+                        onclick="clearCoverPreview('createPostCoverInput', 'createPostCoverPreviewWrap', 'createPostCoverPreviewImg')">
+                  <i class="fa-solid fa-xmark"></i> Bỏ chọn ảnh
+                </button>
+              </div>
+            </div>
           </div>
           <div class="m-field">
             <label>Tags (cách nhau bởi dấu phẩy)</label>
@@ -248,14 +266,14 @@
   <!-- MODAL SUA BAI VIET -->
   <c:if test="${not empty editPost}">
     <div class="modal-overlay open" id="editPostModal">
-      <div class="modal" style="max-width:660px">
+      <div class="modal" style="max-width:660px;max-height:90vh;overflow-y:auto">
         <div class="modal-header">
           <span style="font-size:17px;font-weight:800">
             <i class="fa-solid fa-pen-to-square" style="color:#0f4c81"></i> Sửa bài viết #<c:out value="${editPost.postId}" />
           </span>
           <a href="${pageContext.request.contextPath}/admin/posts" class="modal-close" style="text-decoration:none">✕</a>
         </div>
-        <form method="post" action="${pageContext.request.contextPath}/admin/posts">
+        <form method="post" action="${pageContext.request.contextPath}/admin/posts" enctype="multipart/form-data" onsubmit="return validatePostForm(this)">
           <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
           <input type="hidden" name="action" value="update">
           <input type="hidden" name="postId" value="${editPost.postId}">
@@ -281,8 +299,33 @@
 
           <div class="m-grid-2">
             <div class="m-field">
-              <label>URL ảnh bìa</label>
-              <input name="coverImageUrl" class="form-control" value="<c:out value='${editPost.coverImageUrl}' />">
+              <label>Ảnh bìa (chọn file mới để thay thế, tối đa 5MB)</label>
+              <input id="editPostCoverInput"
+                     name="coverImageFile"
+                     type="file"
+                     class="form-control"
+                     accept="image/jpeg,image/png,image/webp,image/gif"
+                     onchange="previewCoverImage(this, 'editPostCoverPreviewWrap', 'editPostCoverPreviewImg', 'editPostRemoveCover')">
+              <div id="editPostCoverPreviewWrap"
+                   style="${not empty editPost.coverImageUrl ? '' : 'display:none;'}margin-top:10px">
+                <img id="editPostCoverPreviewImg"
+                     src="<c:out value='${editPost.coverImageUrl}' />"
+                     data-original-src="<c:out value='${editPost.coverImageUrl}' />"
+                     alt="Ảnh bìa bài viết"
+                     style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0">
+                <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                  <c:if test="${not empty editPost.coverImageUrl}">
+                    <label style="margin:0;display:inline-flex;align-items:center;gap:6px;font-weight:500;cursor:pointer">
+                      <input id="editPostRemoveCover" type="checkbox" name="removeCoverImage" value="1"> Xóa ảnh bìa hiện tại
+                    </label>
+                  </c:if>
+                  <button type="button"
+                          class="btn-outline btn-sm"
+                          onclick="clearCoverPreview('editPostCoverInput', 'editPostCoverPreviewWrap', 'editPostCoverPreviewImg')">
+                    <i class="fa-solid fa-rotate-left"></i> Bỏ file mới chọn
+                  </button>
+                </div>
+              </div>
             </div>
             <div class="m-field">
               <label>Tags</label>
@@ -315,6 +358,19 @@
   </c:if>
 
   <script>
+    function validatePostForm(form) {
+      var fileInput = form.querySelector('input[name="coverImageFile"]');
+      if (fileInput) {
+        fileInput.setCustomValidity('');
+        if (fileInput.files && fileInput.files[0] && fileInput.files[0].size > 5 * 1024 * 1024) {
+          fileInput.setCustomValidity('Dung lượng ảnh không được vượt quá 5MB.');
+          fileInput.addEventListener('change', function () { this.setCustomValidity(''); }, { once: true });
+          fileInput.reportValidity();
+          return false;
+        }
+      }
+      return true;
+    }
     function openCreatePostModal() {
       var el = document.getElementById('createPostModal');
       if (el) el.classList.add('open');
@@ -322,6 +378,41 @@
     function closeCreatePostModal() {
       var el = document.getElementById('createPostModal');
       if (el) el.classList.remove('open');
+    }
+    function previewCoverImage(input, wrapId, imgId, removeCbId) {
+      var wrap = document.getElementById(wrapId);
+      var img = document.getElementById(imgId);
+      if (!wrap || !img) return;
+      if (input.files && input.files[0]) {
+        if (img.dataset.objectUrl) {
+          URL.revokeObjectURL(img.dataset.objectUrl);
+        }
+        var url = URL.createObjectURL(input.files[0]);
+        img.dataset.objectUrl = url;
+        img.src = url;
+        wrap.style.display = 'block';
+        if (removeCbId) {
+          var cb = document.getElementById(removeCbId);
+          if (cb) cb.checked = false;
+        }
+      }
+    }
+    function clearCoverPreview(inputId, wrapId, imgId) {
+      var input = document.getElementById(inputId);
+      var wrap = document.getElementById(wrapId);
+      var img = document.getElementById(imgId);
+      if (input) input.value = '';
+      if (img) {
+        if (img.dataset.objectUrl) {
+          URL.revokeObjectURL(img.dataset.objectUrl);
+          delete img.dataset.objectUrl;
+        }
+        var orig = img.getAttribute('data-original-src') || '';
+        img.src = orig;
+        if (wrap) wrap.style.display = orig ? 'block' : 'none';
+      } else if (wrap) {
+        wrap.style.display = 'none';
+      }
     }
   </script>
 </body>

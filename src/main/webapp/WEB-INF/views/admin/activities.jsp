@@ -133,6 +133,12 @@
                           <c:when test="${act.status == 'Completed'}">
                             <span class="status-pill status-pending">Hoàn thành</span>
                           </c:when>
+                          <c:when test="${act.status == 'Closed'}">
+                            <span class="status-pill status-inactive">Đã đóng</span>
+                          </c:when>
+                          <c:when test="${act.status == 'Cancelled'}">
+                            <span class="status-pill status-inactive">Đã hủy</span>
+                          </c:when>
                           <c:otherwise>
                             <span class="status-pill status-inactive"><c:out value="${act.status}" /></span>
                           </c:otherwise>
@@ -177,14 +183,14 @@
 
   <!-- MODAL TAO HOAT DONG MOI -->
   <div class="modal-overlay" id="createActivityModal">
-    <div class="modal" style="max-width:640px">
+    <div class="modal" style="max-width:640px;max-height:90vh;overflow-y:auto">
       <div class="modal-header">
         <span style="font-size:17px;font-weight:800">
           <i class="fa-solid fa-calendar-plus" style="color:#e8213a"></i> Tạo hoạt động thiện nguyện mới
         </span>
         <button type="button" class="modal-close" onclick="closeCreateActivityModal()">✕</button>
       </div>
-      <form method="post" action="${pageContext.request.contextPath}/admin/activities">
+      <form method="post" action="${pageContext.request.contextPath}/admin/activities" enctype="multipart/form-data" onsubmit="return validateActivityForm(this)">
         <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
         <input type="hidden" name="action" value="create">
 
@@ -232,8 +238,26 @@
         </div>
 
         <div class="m-field">
-          <label>URL ảnh bìa hoạt động (tùy chọn)</label>
-          <input name="coverImageUrl" class="form-control" placeholder="https://... hoặc /club-management/assets/images/...">
+          <label>Ảnh bìa hoạt động (tùy chọn, tối đa 5MB)</label>
+          <input id="createActivityCoverInput"
+                 name="coverImageFile"
+                 type="file"
+                 class="form-control"
+                 accept="image/jpeg,image/png,image/webp,image/gif"
+                 onchange="previewCoverImage(this, 'createActivityCoverPreviewWrap', 'createActivityCoverPreviewImg')">
+          <div id="createActivityCoverPreviewWrap" style="display:none;margin-top:10px">
+            <img id="createActivityCoverPreviewImg"
+                 src=""
+                 alt="Xem trước ảnh bìa"
+                 style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0">
+            <div style="margin-top:6px">
+              <button type="button"
+                      class="btn-outline btn-sm"
+                      onclick="clearCoverPreview('createActivityCoverInput', 'createActivityCoverPreviewWrap', 'createActivityCoverPreviewImg')">
+                <i class="fa-solid fa-xmark"></i> Bỏ chọn ảnh
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="m-field">
@@ -252,14 +276,14 @@
   <!-- MODAL SUA HOAT DONG -->
   <c:if test="${not empty editActivity}">
     <div class="modal-overlay open" id="editActivityModal">
-      <div class="modal" style="max-width:640px">
+      <div class="modal" style="max-width:640px;max-height:90vh;overflow-y:auto">
         <div class="modal-header">
           <span style="font-size:17px;font-weight:800">
             <i class="fa-solid fa-pen-to-square" style="color:#0f4c81"></i> Sửa hoạt động #<c:out value="${editActivity.activityId}" />
           </span>
           <a href="${pageContext.request.contextPath}/admin/activities" class="modal-close" style="text-decoration:none">✕</a>
         </div>
-        <form method="post" action="${pageContext.request.contextPath}/admin/activities">
+        <form method="post" action="${pageContext.request.contextPath}/admin/activities" enctype="multipart/form-data" onsubmit="return validateActivityForm(this)">
           <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
           <input type="hidden" name="action" value="update">
           <input type="hidden" name="activityId" value="${editActivity.activityId}">
@@ -308,8 +332,33 @@
           </div>
 
           <div class="m-field">
-            <label>URL ảnh bìa hoạt động</label>
-            <input name="coverImageUrl" class="form-control" value="<c:out value='${editActivity.coverImageUrl}' />">
+            <label>Ảnh bìa hoạt động (chọn file mới để thay thế, tối đa 5MB)</label>
+            <input id="editActivityCoverInput"
+                   name="coverImageFile"
+                   type="file"
+                   class="form-control"
+                   accept="image/jpeg,image/png,image/webp,image/gif"
+                   onchange="previewCoverImage(this, 'editActivityCoverPreviewWrap', 'editActivityCoverPreviewImg', 'editActivityRemoveCover')">
+            <div id="editActivityCoverPreviewWrap"
+                 style="${not empty editActivity.coverImageUrl ? '' : 'display:none;'}margin-top:10px">
+              <img id="editActivityCoverPreviewImg"
+                   src="<c:out value='${editActivity.coverImageUrl}' />"
+                   data-original-src="<c:out value='${editActivity.coverImageUrl}' />"
+                   alt="Ảnh bìa hoạt động"
+                   style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0">
+              <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <c:if test="${not empty editActivity.coverImageUrl}">
+                  <label style="margin:0;display:inline-flex;align-items:center;gap:6px;font-weight:500;cursor:pointer">
+                    <input id="editActivityRemoveCover" type="checkbox" name="removeCoverImage" value="1"> Xóa ảnh bìa hiện tại
+                  </label>
+                </c:if>
+                <button type="button"
+                        class="btn-outline btn-sm"
+                        onclick="clearCoverPreview('editActivityCoverInput', 'editActivityCoverPreviewWrap', 'editActivityCoverPreviewImg')">
+                  <i class="fa-solid fa-rotate-left"></i> Bỏ file mới chọn
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="m-field">
@@ -436,6 +485,27 @@
   </c:if>
 
   <script>
+    function validateActivityForm(form) {
+      var openInput = form.querySelector('input[name="registrationOpenDate"]');
+      var deadlineInput = form.querySelector('input[name="registrationDeadline"]');
+      var fileInput = form.querySelector('input[name="coverImageFile"]');
+      if (deadlineInput) deadlineInput.setCustomValidity('');
+      if (fileInput) fileInput.setCustomValidity('');
+
+      if (openInput && deadlineInput && openInput.value && deadlineInput.value && deadlineInput.value < openInput.value) {
+        deadlineInput.setCustomValidity('Hạn chót đăng ký phải sau ngày mở đăng ký.');
+        deadlineInput.addEventListener('input', function () { this.setCustomValidity(''); }, { once: true });
+        deadlineInput.reportValidity();
+        return false;
+      }
+      if (fileInput && fileInput.files && fileInput.files[0] && fileInput.files[0].size > 5 * 1024 * 1024) {
+        fileInput.setCustomValidity('Dung lượng ảnh không được vượt quá 5MB.');
+        fileInput.addEventListener('change', function () { this.setCustomValidity(''); }, { once: true });
+        fileInput.reportValidity();
+        return false;
+      }
+      return true;
+    }
     function openCreateActivityModal() {
       var el = document.getElementById('createActivityModal');
       if (el) el.classList.add('open');
@@ -443,6 +513,41 @@
     function closeCreateActivityModal() {
       var el = document.getElementById('createActivityModal');
       if (el) el.classList.remove('open');
+    }
+    function previewCoverImage(input, wrapId, imgId, removeCbId) {
+      var wrap = document.getElementById(wrapId);
+      var img = document.getElementById(imgId);
+      if (!wrap || !img) return;
+      if (input.files && input.files[0]) {
+        if (img.dataset.objectUrl) {
+          URL.revokeObjectURL(img.dataset.objectUrl);
+        }
+        var url = URL.createObjectURL(input.files[0]);
+        img.dataset.objectUrl = url;
+        img.src = url;
+        wrap.style.display = 'block';
+        if (removeCbId) {
+          var cb = document.getElementById(removeCbId);
+          if (cb) cb.checked = false;
+        }
+      }
+    }
+    function clearCoverPreview(inputId, wrapId, imgId) {
+      var input = document.getElementById(inputId);
+      var wrap = document.getElementById(wrapId);
+      var img = document.getElementById(imgId);
+      if (input) input.value = '';
+      if (img) {
+        if (img.dataset.objectUrl) {
+          URL.revokeObjectURL(img.dataset.objectUrl);
+          delete img.dataset.objectUrl;
+        }
+        var orig = img.getAttribute('data-original-src') || '';
+        img.src = orig;
+        if (wrap) wrap.style.display = orig ? 'block' : 'none';
+      } else if (wrap) {
+        wrap.style.display = 'none';
+      }
     }
   </script>
 </body>

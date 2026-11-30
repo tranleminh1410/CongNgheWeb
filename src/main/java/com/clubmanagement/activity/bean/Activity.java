@@ -3,8 +3,6 @@ package com.clubmanagement.activity.bean;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 
 public class Activity implements Serializable {
 
@@ -32,7 +30,6 @@ public class Activity implements Serializable {
     private String creatorName;
     private int registeredCount;
     private String coverImageUrl;
-    private List<String> imageUrls = new ArrayList<>();
 
     public Activity() {
     }
@@ -147,14 +144,6 @@ public class Activity implements Serializable {
 
     public void setCoverImageUrl(String coverImageUrl) {
         this.coverImageUrl = coverImageUrl;
-    }
-
-    public List<String> getImageUrls() {
-        return imageUrls;
-    }
-
-    public void setImageUrls(List<String> imageUrls) {
-        this.imageUrls = (imageUrls != null) ? imageUrls : new ArrayList<>();
     }
 
     public boolean isFull() {

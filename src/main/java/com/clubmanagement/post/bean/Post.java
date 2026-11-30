@@ -2,8 +2,6 @@ package com.clubmanagement.post.bean;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 public class Post implements Serializable {
 
@@ -29,7 +27,6 @@ public class Post implements Serializable {
 
     // Thuoc tinh JOIN
     private String authorName;
-    private List<String> imageUrls = new ArrayList<>();
 
     public Post() {
     }
@@ -152,13 +149,5 @@ public class Post implements Serializable {
 
     public void setAuthorName(String authorName) {
         this.authorName = authorName;
-    }
-
-    public List<String> getImageUrls() {
-        return imageUrls;
-    }
-
-    public void setImageUrls(List<String> imageUrls) {
-        this.imageUrls = (imageUrls != null) ? imageUrls : new ArrayList<>();
     }
 }

@@ -180,7 +180,7 @@
 
   <!-- MODAL THEM THANH VIEN -->
   <div class="modal-overlay" id="createMemberModal">
-    <div class="modal" style="max-width:600px">
+    <div class="modal" style="max-width:600px;max-height:90vh;overflow-y:auto">
       <div class="modal-header">
         <span style="font-size:17px;font-weight:800"><i class="fa-solid fa-user-plus" style="color:#e8213a"></i> Thêm thành viên mới</span>
         <button type="button" class="modal-close" onclick="closeCreateModal()">✕</button>
@@ -258,7 +258,7 @@
   <!-- MODAL SUA THANH VIEN (tu dong mo khi co editMember) -->
   <c:if test="${not empty editMember}">
     <div class="modal-overlay open" id="editMemberModal">
-      <div class="modal" style="max-width:600px">
+      <div class="modal" style="max-width:600px;max-height:90vh;overflow-y:auto">
         <div class="modal-header">
           <span style="font-size:17px;font-weight:800">
             <i class="fa-solid fa-user-pen" style="color:#0f4c81"></i> Sửa thành viên #<c:out value="${editMember.memberId}" />
@@ -347,37 +347,6 @@
     function closeCreateModal() {
       document.getElementById('createMemberModal').classList.remove('open');
     }
-
-    (function () {
-      var createOverlay = document.getElementById('createMemberModal');
-      if (createOverlay) {
-        createOverlay.addEventListener('click', function (e) {
-          if (e.target === createOverlay) {
-            closeCreateModal();
-          }
-        });
-      }
-
-      var editOverlay = document.getElementById('editMemberModal');
-      if (editOverlay) {
-        editOverlay.addEventListener('click', function (e) {
-          if (e.target === editOverlay) {
-            window.location.href = '${pageContext.request.contextPath}/admin/members';
-          }
-        });
-      }
-
-      document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Escape') return;
-        var confirmModal = document.getElementById('appConfirmModal');
-        if (confirmModal && confirmModal.classList.contains('open')) return;
-        if (createOverlay && createOverlay.classList.contains('open')) {
-          closeCreateModal();
-        } else if (editOverlay && editOverlay.classList.contains('open')) {
-          window.location.href = '${pageContext.request.contextPath}/admin/members';
-        }
-      });
-    })();
   </script>
 </body>
 </html>

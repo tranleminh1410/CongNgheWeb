@@ -3,25 +3,35 @@ package com.clubmanagement.post.controller;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 
 import com.clubmanagement.common.session.SessionUser;
+import com.clubmanagement.common.upload.ImageUploadUtil;
 import com.clubmanagement.post.bean.Post;
 import com.clubmanagement.post.dao.PostDAO;
 
 import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.Part;
 
 @WebServlet("/admin/posts")
+@MultipartConfig(
+        fileSizeThreshold = 1024 * 1024,
+        maxFileSize = 5 * 1024 * 1024,
+        maxRequestSize = 10 * 1024 * 1024
+)
 public class AdminPostServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
     private static final String FLASH_SUCCESS = "adminPostFlashSuccess";
     private static final String FLASH_ERROR = "adminPostFlashError";
+    private static final Set<String> VALID_STATUSES = Set.of(Post.STATUS_PUBLISHED, Post.STATUS_DRAFT);
 
     private final PostDAO postDAO = new PostDAO();
 
@@ -107,46 +117,20 @@ public class AdminPostServlet extends HttpServlet {
         response.sendRedirect(request.getContextPath() + "/admin/posts");
     }
 
-    private void handleCreate(HttpServletRequest request, HttpSession session, int adminUserId) throws SQLException {
-        String title = trimParam(request.getParameter("title"));
-        String category = trimParam(request.getParameter("category"));
-        String summary = trimParam(request.getParameter("summary"));
-        String content = trimParam(request.getParameter("content"));
-        String tags = trimParam(request.getParameter("tags"));
-        String coverImageUrl = trimParam(request.getParameter("coverImageUrl"));
-        String status = trimParam(request.getParameter("status"));
-        boolean pinned = "1".equals(request.getParameter("pinned"));
-
-        if (title.isEmpty()) {
-            session.setAttribute(FLASH_ERROR, "Tiêu đề bài viết không được để trống.");
+    private void handleCreate(HttpServletRequest request, HttpSession session, int adminUserId)
+            throws SQLException, IOException, ServletException {
+        Post post = parseAndValidatePost(request, session, null);
+        if (post == null) {
             return;
         }
-        if (category.isEmpty()) {
-            session.setAttribute(FLASH_ERROR, "Danh mục bài viết không được để trống.");
-            return;
-        }
-        if (content.isEmpty()) {
-            session.setAttribute(FLASH_ERROR, "Nội dung bài viết không được để trống.");
-            return;
-        }
-
-        Post post = new Post();
-        post.setTitle(title);
-        post.setCategory(category);
-        post.setSummary(summary.isEmpty() ? null : summary);
-        post.setContent(content);
-        post.setTags(tags.isEmpty() ? null : tags);
-        post.setCoverImageUrl(coverImageUrl.isEmpty() ? null : coverImageUrl);
-        post.setStatus(status.isEmpty() ? Post.STATUS_PUBLISHED : status);
-        post.setPinned(pinned);
-        post.setReadTime(estimateReadTime(content));
         post.setCreateBy(Integer.valueOf(adminUserId));
 
         postDAO.create(post);
-        session.setAttribute(FLASH_SUCCESS, "Đã đăng bài viết \"" + title + "\" thành công.");
+        session.setAttribute(FLASH_SUCCESS, "Đã đăng bài viết \"" + post.getTitle() + "\" thành công.");
     }
 
-    private void handleUpdate(HttpServletRequest request, HttpSession session) throws SQLException {
+    private void handleUpdate(HttpServletRequest request, HttpSession session)
+            throws SQLException, IOException, ServletException {
         int postId;
         try {
             postId = Integer.parseInt(trimParam(request.getParameter("postId")));
@@ -155,37 +139,82 @@ public class AdminPostServlet extends HttpServlet {
             return;
         }
 
-        String title = trimParam(request.getParameter("title"));
-        String category = trimParam(request.getParameter("category"));
-        String summary = trimParam(request.getParameter("summary"));
-        String content = trimParam(request.getParameter("content"));
-        String tags = trimParam(request.getParameter("tags"));
-        String coverImageUrl = trimParam(request.getParameter("coverImageUrl"));
-        String status = trimParam(request.getParameter("status"));
-        boolean pinned = "1".equals(request.getParameter("pinned"));
-
-        if (title.isEmpty() || category.isEmpty() || content.isEmpty()) {
-            session.setAttribute(FLASH_ERROR, "Vui lòng nhập đầy đủ Tiêu đề, Danh mục và Nội dung.");
+        Post existing = postDAO.findById(postId);
+        if (existing == null) {
+            session.setAttribute(FLASH_ERROR, "Không tìm thấy bài viết cần cập nhật.");
             return;
         }
 
-        Post post = new Post();
+        String fallbackCover = "1".equals(request.getParameter("removeCoverImage"))
+                ? null
+                : existing.getCoverImageUrl();
+
+        Post post = parseAndValidatePost(request, session, fallbackCover);
+        if (post == null) {
+            return;
+        }
         post.setPostId(postId);
-        post.setTitle(title);
-        post.setCategory(category);
-        post.setSummary(summary.isEmpty() ? null : summary);
-        post.setContent(content);
-        post.setTags(tags.isEmpty() ? null : tags);
-        post.setCoverImageUrl(coverImageUrl.isEmpty() ? null : coverImageUrl);
-        post.setStatus(status.isEmpty() ? Post.STATUS_PUBLISHED : status);
-        post.setPinned(pinned);
-        post.setReadTime(estimateReadTime(content));
 
         if (postDAO.update(post)) {
             session.setAttribute(FLASH_SUCCESS, "Đã cập nhật bài viết #" + postId + " thành công.");
         } else {
             session.setAttribute(FLASH_ERROR, "Không tìm thấy bài viết cần cập nhật.");
         }
+    }
+
+    private Post parseAndValidatePost(
+            HttpServletRequest request,
+            HttpSession session,
+            String existingCoverUrl) throws IOException, ServletException {
+        String title = trimParam(request.getParameter("title"));
+        String category = trimParam(request.getParameter("category"));
+        String summary = trimParam(request.getParameter("summary"));
+        String content = trimParam(request.getParameter("content"));
+        String tags = trimParam(request.getParameter("tags"));
+        String status = trimParam(request.getParameter("status"));
+        boolean pinned = "1".equals(request.getParameter("pinned"));
+
+        if (title.isEmpty() || category.isEmpty() || content.isEmpty()) {
+            session.setAttribute(FLASH_ERROR, "Vui lòng nhập đầy đủ Tiêu đề, Danh mục và Nội dung.");
+            return null;
+        }
+        if (category.length() > 100) {
+            session.setAttribute(FLASH_ERROR, "Danh mục không được vượt quá 100 ký tự.");
+            return null;
+        }
+        if (tags.length() > 500) {
+            session.setAttribute(FLASH_ERROR, "Tags không được vượt quá 500 ký tự.");
+            return null;
+        }
+
+        String normalizedStatus = status.isEmpty() ? Post.STATUS_PUBLISHED : status;
+        if (!VALID_STATUSES.contains(normalizedStatus)) {
+            session.setAttribute(FLASH_ERROR, "Trạng thái bài viết không hợp lệ.");
+            return null;
+        }
+
+        String coverImageUrl = existingCoverUrl;
+        Part coverPart = request.getPart("coverImageFile");
+        if (coverPart != null && coverPart.getSize() > 0) {
+            try {
+                coverImageUrl = ImageUploadUtil.saveImage(coverPart, "posts", request.getContextPath());
+            } catch (IllegalArgumentException e) {
+                session.setAttribute(FLASH_ERROR, e.getMessage());
+                return null;
+            }
+        }
+
+        Post post = new Post();
+        post.setTitle(title);
+        post.setCategory(category);
+        post.setSummary(summary.isEmpty() ? null : summary);
+        post.setContent(content);
+        post.setTags(tags.isEmpty() ? null : tags);
+        post.setCoverImageUrl(coverImageUrl);
+        post.setStatus(normalizedStatus);
+        post.setPinned(pinned);
+        post.setReadTime(estimateReadTime(content));
+        return post;
     }
 
     private void handleTogglePin(HttpServletRequest request, HttpSession session) throws SQLException {

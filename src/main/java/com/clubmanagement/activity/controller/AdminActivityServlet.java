@@ -5,27 +5,41 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Set;
 
 import com.clubmanagement.activity.bean.Activity;
 import com.clubmanagement.activity.bean.Registration;
 import com.clubmanagement.activity.dao.ActivityDAO;
 import com.clubmanagement.activity.dao.RegistrationDAO;
 import com.clubmanagement.common.session.SessionUser;
+import com.clubmanagement.common.upload.ImageUploadUtil;
 
 import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.Part;
 
 @WebServlet("/admin/activities")
+@MultipartConfig(
+        fileSizeThreshold = 1024 * 1024,
+        maxFileSize = 5 * 1024 * 1024,
+        maxRequestSize = 10 * 1024 * 1024
+)
 public class AdminActivityServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
     private static final String FLASH_SUCCESS = "adminActivityFlashSuccess";
     private static final String FLASH_ERROR = "adminActivityFlashError";
+    private static final Set<String> VALID_STATUSES = Set.of(
+            Activity.STATUS_OPEN,
+            Activity.STATUS_CLOSED,
+            Activity.STATUS_COMPLETED,
+            Activity.STATUS_CANCELLED);
 
     private final ActivityDAO activityDAO = new ActivityDAO();
     private final RegistrationDAO registrationDAO = new RegistrationDAO();
@@ -111,7 +125,6 @@ public class AdminActivityServlet extends HttpServlet {
             switch (action) {
                 case "create" -> handleCreate(request, session, adminUserId);
                 case "update" -> handleUpdate(request, session);
-                case "changeStatus" -> handleChangeStatus(request, session);
                 case "delete" -> handleDelete(request, session);
                 case "toggleAttendance" -> {
                     int regActivityId = handleToggleAttendance(request, session, adminUserId);
@@ -129,53 +142,19 @@ public class AdminActivityServlet extends HttpServlet {
         response.sendRedirect(request.getContextPath() + "/admin/activities");
     }
 
-    private void handleCreate(HttpServletRequest request, HttpSession session, int adminUserId) throws SQLException {
-        String name = trimParam(request.getParameter("activityName"));
-        String location = trimParam(request.getParameter("location"));
-        String description = trimParam(request.getParameter("description"));
-        String status = trimParam(request.getParameter("status"));
-        String timeRaw = trimParam(request.getParameter("time"));
-        String openDateRaw = trimParam(request.getParameter("registrationOpenDate"));
-        String deadlineRaw = trimParam(request.getParameter("registrationDeadline"));
-        String maxParticipantsRaw = trimParam(request.getParameter("maxParticipants"));
-        String coverImageUrl = trimParam(request.getParameter("coverImageUrl"));
-
-        if (name.isEmpty()) {
-            session.setAttribute(FLASH_ERROR, "Tên hoạt động không được để trống.");
+    private void handleCreate(HttpServletRequest request, HttpSession session, int adminUserId)
+            throws SQLException, IOException, ServletException {
+        Activity activity = parseAndValidateActivity(request, session, null);
+        if (activity == null) {
             return;
         }
-
-        LocalDateTime time = parseDateTime(timeRaw);
-        if (time == null) {
-            session.setAttribute(FLASH_ERROR, "Thời gian tổ chức không hợp lệ.");
-            return;
-        }
-
-        LocalDateTime openDate = parseDateTime(openDateRaw);
-        LocalDateTime deadline = parseDateTime(deadlineRaw);
-        if (openDate != null && deadline != null && deadline.isBefore(openDate)) {
-            session.setAttribute(FLASH_ERROR, "Hạn chót đăng ký phải sau ngày mở đăng ký.");
-            return;
-        }
-
-        Integer maxParticipants = parsePositiveInt(maxParticipantsRaw);
-
-        Activity activity = new Activity();
-        activity.setActivityName(name);
-        activity.setLocation(location.isEmpty() ? null : location);
-        activity.setDescription(description.isEmpty() ? null : description);
-        activity.setStatus(status.isEmpty() ? Activity.STATUS_OPEN : status);
-        activity.setTime(time);
-        activity.setRegistrationOpenDate(openDate);
-        activity.setRegistrationDeadline(deadline);
-        activity.setMaxParticipants(maxParticipants);
         activity.setCreateBy(adminUserId);
-
-        activityDAO.create(activity, coverImageUrl);
-        session.setAttribute(FLASH_SUCCESS, "Đã tạo hoạt động \"" + name + "\" thành công.");
+        activityDAO.create(activity, activity.getCoverImageUrl());
+        session.setAttribute(FLASH_SUCCESS, "Đã tạo hoạt động \"" + activity.getActivityName() + "\" thành công.");
     }
 
-    private void handleUpdate(HttpServletRequest request, HttpSession session) throws SQLException {
+    private void handleUpdate(HttpServletRequest request, HttpSession session)
+            throws SQLException, IOException, ServletException {
         int activityId;
         try {
             activityId = Integer.parseInt(trimParam(request.getParameter("activityId")));
@@ -184,73 +163,115 @@ public class AdminActivityServlet extends HttpServlet {
             return;
         }
 
-        String name = trimParam(request.getParameter("activityName"));
-        String location = trimParam(request.getParameter("location"));
-        String description = trimParam(request.getParameter("description"));
-        String status = trimParam(request.getParameter("status"));
-        String timeRaw = trimParam(request.getParameter("time"));
-        String openDateRaw = trimParam(request.getParameter("registrationOpenDate"));
-        String deadlineRaw = trimParam(request.getParameter("registrationDeadline"));
-        String maxParticipantsRaw = trimParam(request.getParameter("maxParticipants"));
-        String coverImageUrl = trimParam(request.getParameter("coverImageUrl"));
-
-        if (name.isEmpty()) {
-            session.setAttribute(FLASH_ERROR, "Tên hoạt động không được để trống.");
+        Activity existing = activityDAO.findById(activityId);
+        if (existing == null) {
+            session.setAttribute(FLASH_ERROR, "Không tìm thấy hoạt động cần cập nhật.");
             return;
         }
 
-        LocalDateTime time = parseDateTime(timeRaw);
-        if (time == null) {
-            session.setAttribute(FLASH_ERROR, "Thời gian tổ chức không hợp lệ.");
+        String fallbackCover = "1".equals(request.getParameter("removeCoverImage"))
+                ? null
+                : existing.getCoverImageUrl();
+
+        Activity activity = parseAndValidateActivity(request, session, fallbackCover);
+        if (activity == null) {
             return;
         }
-
-        LocalDateTime openDate = parseDateTime(openDateRaw);
-        LocalDateTime deadline = parseDateTime(deadlineRaw);
-        if (openDate != null && deadline != null && deadline.isBefore(openDate)) {
-            session.setAttribute(FLASH_ERROR, "Hạn chót đăng ký phải sau ngày mở đăng ký.");
-            return;
-        }
-
-        Activity activity = new Activity();
         activity.setActivityId(activityId);
-        activity.setActivityName(name);
-        activity.setLocation(location.isEmpty() ? null : location);
-        activity.setDescription(description.isEmpty() ? null : description);
-        activity.setStatus(status.isEmpty() ? Activity.STATUS_OPEN : status);
-        activity.setTime(time);
-        activity.setRegistrationOpenDate(openDate);
-        activity.setRegistrationDeadline(deadline);
-        activity.setMaxParticipants(parsePositiveInt(maxParticipantsRaw));
 
-        boolean updated = activityDAO.update(activity, coverImageUrl);
-        if (updated) {
+        if (activityDAO.update(activity, activity.getCoverImageUrl())) {
             session.setAttribute(FLASH_SUCCESS, "Đã cập nhật hoạt động #" + activityId + " thành công.");
         } else {
             session.setAttribute(FLASH_ERROR, "Không tìm thấy hoạt động cần cập nhật.");
         }
     }
 
-    private void handleChangeStatus(HttpServletRequest request, HttpSession session) throws SQLException {
-        int activityId;
-        try {
-            activityId = Integer.parseInt(trimParam(request.getParameter("activityId")));
-        } catch (NumberFormatException e) {
-            session.setAttribute(FLASH_ERROR, "Mã hoạt động không hợp lệ.");
-            return;
+    private Activity parseAndValidateActivity(
+            HttpServletRequest request,
+            HttpSession session,
+            String existingCoverUrl) throws IOException, ServletException {
+        String name = trimParam(request.getParameter("activityName"));
+        String location = trimParam(request.getParameter("location"));
+        String description = trimParam(request.getParameter("description"));
+        String status = trimParam(request.getParameter("status"));
+        String timeRaw = trimParam(request.getParameter("time"));
+        String openDateRaw = trimParam(request.getParameter("registrationOpenDate"));
+        String deadlineRaw = trimParam(request.getParameter("registrationDeadline"));
+        String maxParticipantsRaw = trimParam(request.getParameter("maxParticipants"));
+
+        if (name.isEmpty()) {
+            session.setAttribute(FLASH_ERROR, "Tên hoạt động không được để trống.");
+            return null;
+        }
+        if (name.length() > 250) {
+            session.setAttribute(FLASH_ERROR, "Tên hoạt động không được vượt quá 250 ký tự.");
+            return null;
+        }
+        if (location.length() > 200) {
+            session.setAttribute(FLASH_ERROR, "Địa điểm không được vượt quá 200 ký tự.");
+            return null;
+        }
+        if (description.length() > 5000) {
+            session.setAttribute(FLASH_ERROR, "Mô tả hoạt động không được vượt quá 5000 ký tự.");
+            return null;
         }
 
-        String newStatus = trimParam(request.getParameter("newStatus"));
-        if (newStatus.isEmpty()) {
-            session.setAttribute(FLASH_ERROR, "Trạng thái không hợp lệ.");
-            return;
+        String normalizedStatus = status.isEmpty() ? Activity.STATUS_OPEN : status;
+        if (!VALID_STATUSES.contains(normalizedStatus)) {
+            session.setAttribute(FLASH_ERROR, "Trạng thái hoạt động không hợp lệ.");
+            return null;
         }
 
-        if (activityDAO.updateStatus(activityId, newStatus)) {
-            session.setAttribute(FLASH_SUCCESS, "Đã đổi trạng thái hoạt động #" + activityId + " sang " + newStatus + ".");
-        } else {
-            session.setAttribute(FLASH_ERROR, "Không thể đổi trạng thái hoạt động.");
+        LocalDateTime time = parseDateTime(timeRaw);
+        if (time == null) {
+            session.setAttribute(FLASH_ERROR, "Thời gian tổ chức không hợp lệ.");
+            return null;
         }
+
+        LocalDateTime openDate = parseDateTime(openDateRaw);
+        LocalDateTime deadline = parseDateTime(deadlineRaw);
+        if (openDate != null && deadline != null && deadline.isBefore(openDate)) {
+            session.setAttribute(FLASH_ERROR, "Hạn chót đăng ký phải sau ngày mở đăng ký.");
+            return null;
+        }
+
+        Integer maxParticipants = null;
+        if (!maxParticipantsRaw.isEmpty()) {
+            try {
+                int parsedMax = Integer.parseInt(maxParticipantsRaw);
+                if (parsedMax <= 0) {
+                    session.setAttribute(FLASH_ERROR, "Số lượng tối đa phải là số nguyên dương lớn hơn 0.");
+                    return null;
+                }
+                maxParticipants = Integer.valueOf(parsedMax);
+            } catch (NumberFormatException e) {
+                session.setAttribute(FLASH_ERROR, "Số lượng tối đa không hợp lệ.");
+                return null;
+            }
+        }
+
+        String coverImageUrl = existingCoverUrl;
+        Part coverPart = request.getPart("coverImageFile");
+        if (coverPart != null && coverPart.getSize() > 0) {
+            try {
+                coverImageUrl = ImageUploadUtil.saveImage(coverPart, "activities", request.getContextPath());
+            } catch (IllegalArgumentException e) {
+                session.setAttribute(FLASH_ERROR, e.getMessage());
+                return null;
+            }
+        }
+
+        Activity activity = new Activity();
+        activity.setActivityName(name);
+        activity.setLocation(location.isEmpty() ? null : location);
+        activity.setDescription(description.isEmpty() ? null : description);
+        activity.setStatus(normalizedStatus);
+        activity.setTime(time);
+        activity.setRegistrationOpenDate(openDate);
+        activity.setRegistrationDeadline(deadline);
+        activity.setMaxParticipants(maxParticipants);
+        activity.setCoverImageUrl(coverImageUrl);
+        return activity;
     }
 
     private void handleDelete(HttpServletRequest request, HttpSession session) throws SQLException {
@@ -259,6 +280,13 @@ public class AdminActivityServlet extends HttpServlet {
             activityId = Integer.parseInt(trimParam(request.getParameter("activityId")));
         } catch (NumberFormatException e) {
             session.setAttribute(FLASH_ERROR, "Mã hoạt động không hợp lệ.");
+            return;
+        }
+
+        if (registrationDAO.countAllByActivityId(activityId) > 0) {
+            session.setAttribute(FLASH_ERROR,
+                    "Hoạt động #" + activityId
+                            + " đã có thành viên đăng ký nên không thể xóa. Vui lòng chuyển trạng thái sang Đã hủy (Cancelled).");
             return;
         }
 
@@ -282,7 +310,7 @@ public class AdminActivityServlet extends HttpServlet {
         }
 
         boolean attended = "1".equals(request.getParameter("attended"));
-        if (registrationDAO.updateAttendance(registrationId, attended, adminUserId)) {
+        if (registrationDAO.updateAttendance(registrationId, activityId, attended, adminUserId)) {
             session.setAttribute(FLASH_SUCCESS,
                     attended ? "Đã xác nhận điểm danh thành viên." : "Đã hủy điểm danh thành viên.");
         } else {
@@ -298,18 +326,6 @@ public class AdminActivityServlet extends HttpServlet {
         try {
             return LocalDateTime.parse(raw.trim());
         } catch (DateTimeParseException e) {
-            return null;
-        }
-    }
-
-    private static Integer parsePositiveInt(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            int val = Integer.parseInt(raw.trim());
-            return val > 0 ? Integer.valueOf(val) : null;
-        } catch (NumberFormatException e) {
             return null;
         }
     }

@@ -43,6 +43,8 @@ public class LoginServlet extends HttpServlet {
             request.setAttribute("success", "Bạn đã đăng xuất thành công.");
         } else if ("1".equals(request.getParameter("reset"))) {
             request.setAttribute("success", "Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.");
+        } else if ("1".equals(request.getParameter("auth"))) {
+            request.setAttribute("error", "Vui lòng đăng nhập để tiếp tục.");
         }
 
         request.getRequestDispatcher("/WEB-INF/views/auth/login.jsp")

@@ -54,9 +54,14 @@
                   </c:choose>
                 </div>
                 <div style="margin-top:10px">
-                  <span style="display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#dcfce7;color:#166534">
-                    <c:out value="${not empty memberProfile.status ? memberProfile.status : 'Active'}" />
-                  </span>
+                  <c:choose>
+                    <c:when test="${empty memberProfile or memberProfile.status == 'Active'}">
+                      <span class="status-pill status-active">Đang hoạt động</span>
+                    </c:when>
+                    <c:otherwise>
+                      <span class="status-pill status-inactive">Ngừng hoạt động</span>
+                    </c:otherwise>
+                  </c:choose>
                 </div>
 
                 <div class="info-list" style="margin-top:16px">

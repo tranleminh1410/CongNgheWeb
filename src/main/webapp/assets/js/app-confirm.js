@@ -132,5 +132,32 @@
     });
   });
 
+  function closeModalOverlay(overlay) {
+    if (!overlay) return;
+    var closeLink = overlay.querySelector('a.modal-close[href]');
+    if (closeLink) {
+      window.location.href = closeLink.getAttribute('href');
+    } else {
+      overlay.classList.remove('open');
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var target = e.target;
+    if (target && target.classList && target.classList.contains('modal-overlay') && target.classList.contains('open')) {
+      closeModalOverlay(target);
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var confirmOverlay = document.getElementById('appConfirmModal');
+    if (confirmOverlay && confirmOverlay.classList.contains('open')) return;
+    var openOverlay = document.querySelector('.modal-overlay.open');
+    if (openOverlay) {
+      closeModalOverlay(openOverlay);
+    }
+  });
+
   window.showAppConfirm = showConfirm;
 })();

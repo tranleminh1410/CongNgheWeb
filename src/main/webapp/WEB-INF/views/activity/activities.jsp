@@ -100,6 +100,12 @@
                         <c:when test="${act.status == 'Completed'}">
                           <span class="status-pill status-pending">Đã hoàn thành</span>
                         </c:when>
+                        <c:when test="${act.status == 'Closed'}">
+                          <span class="status-pill status-inactive">Đã đóng</span>
+                        </c:when>
+                        <c:when test="${act.status == 'Cancelled'}">
+                          <span class="status-pill status-inactive">Đã hủy</span>
+                        </c:when>
                         <c:otherwise>
                           <span class="status-pill status-inactive"><c:out value="${act.status}" /></span>
                         </c:otherwise>
@@ -159,7 +165,7 @@
                       <c:choose>
                         <c:when test="${not empty sessionScope.memberId}">
                           <c:choose>
-                            <c:when test="${isRegistered}">
+                            <c:when test="${isRegistered and act.status == 'Open' and not act.deadlinePassed}">
                               <form method="post"
                                     action="${pageContext.request.contextPath}/activities"
                                     style="display:inline;margin:0"
@@ -174,6 +180,11 @@
                                   <i class="fa-solid fa-xmark"></i> Hủy đăng ký
                                 </button>
                               </form>
+                            </c:when>
+                            <c:when test="${isRegistered}">
+                              <span style="font-size:12px;color:#0f4c81;font-weight:700">
+                                <i class="fa-solid fa-check"></i> Đã đăng ký
+                              </span>
                             </c:when>
                             <c:when test="${act.openForRegistration}">
                               <form method="post"
@@ -206,6 +217,11 @@
                           <a href="${pageContext.request.contextPath}/login" class="btn-primary btn-sm" style="text-decoration:none">
                             Đăng nhập để ĐK
                           </a>
+                        </c:when>
+                        <c:when test="${sessionScope.role == 'Admin' and empty sessionScope.memberId}">
+                          <span style="font-size:12px;color:#64748b;font-weight:600">
+                            <i class="fa-solid fa-user-shield"></i> Tài khoản Quản trị
+                          </span>
                         </c:when>
                       </c:choose>
                     </div>
@@ -282,8 +298,19 @@
 
           <c:if test="${not empty sessionScope.memberId}">
             <c:choose>
-              <c:when test="${isDetailRegistered}">
-                <form method="post" action="${pageContext.request.contextPath}/activities" style="display:inline;margin:0">
+              <c:when test="${isDetailRegistered and detailRegistration.attended}">
+                <span class="status-pill status-active">
+                  <i class="fa-solid fa-check-double"></i> Đã điểm danh tham gia
+                </span>
+              </c:when>
+              <c:when test="${isDetailRegistered and detailActivity.status == 'Open' and not detailActivity.deadlinePassed}">
+                <form method="post"
+                      action="${pageContext.request.contextPath}/activities"
+                      style="display:inline;margin:0"
+                      data-confirm-title="Hủy đăng ký hoạt động"
+                      data-confirm-message="Bạn có chắc chắn muốn hủy đăng ký tham gia hoạt động <c:out value='${detailActivity.activityName}' />?"
+                      data-confirm-ok="Hủy đăng ký"
+                      data-confirm-type="danger">
                   <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
                   <input type="hidden" name="action" value="cancel">
                   <input type="hidden" name="activityId" value="${detailActivity.activityId}">
@@ -293,8 +320,19 @@
                   </button>
                 </form>
               </c:when>
+              <c:when test="${isDetailRegistered}">
+                <span class="status-pill" style="background:#eef4fb;color:#0f4c81">
+                  <i class="fa-solid fa-check"></i> Đã đăng ký
+                </span>
+              </c:when>
               <c:when test="${detailActivity.openForRegistration}">
-                <form method="post" action="${pageContext.request.contextPath}/activities" style="display:inline;margin:0">
+                <form method="post"
+                      action="${pageContext.request.contextPath}/activities"
+                      style="display:inline;margin:0"
+                      data-confirm-title="Đăng ký tham gia hoạt động"
+                      data-confirm-message="Xác nhận đăng ký tham gia hoạt động <c:out value='${detailActivity.activityName}' />?"
+                      data-confirm-ok="Đăng ký ngay"
+                      data-confirm-type="success">
                   <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
                   <input type="hidden" name="action" value="register">
                   <input type="hidden" name="activityId" value="${detailActivity.activityId}">
