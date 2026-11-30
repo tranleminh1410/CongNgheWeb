@@ -17,7 +17,7 @@ import com.clubmanagement.common.db.DBConnection;
 public class ActivityDAO {
 
     private static final String BASE_SELECT = """
-            SELECT a.ActivityID, a.ActivityName, a.Description, a.Location, a.Status,
+            SELECT a.ActivityID, a.ActivityName, a.Category, a.Description, a.Location, a.Status,
                    a.`time`, a.RegistrationOpenDate, a.RegistrationDeadLine,
                    a.CreateAt, a.MaxParticipants, a.CreateBy, a.CoverImageUrl,
                    COALESCE(m.FullName, u.Email) AS CreatorName,
@@ -29,6 +29,10 @@ public class ActivityDAO {
             """;
 
     public List<Activity> search(String keyword, String status) throws SQLException {
+        return search(keyword, null, status);
+    }
+
+    public List<Activity> search(String keyword, String category, String status) throws SQLException {
         StringBuilder sql = new StringBuilder(BASE_SELECT);
         sql.append(" WHERE 1=1");
 
@@ -41,6 +45,11 @@ public class ActivityDAO {
             params.add(like);
             params.add(like);
             params.add(like);
+        }
+
+        if (category != null && !category.isBlank() && !"All".equalsIgnoreCase(category.trim())) {
+            sql.append(" AND a.Category = ?");
+            params.add(category.trim());
         }
 
         if (status != null && !status.isBlank() && !"All".equalsIgnoreCase(status.trim())) {
@@ -58,6 +67,24 @@ public class ActivityDAO {
                 ps.setObject(i + 1, params.get(i));
             }
 
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(mapRow(rs));
+                }
+            }
+        }
+        return result;
+    }
+
+    public List<Activity> findFeaturedOpen(int limit) throws SQLException {
+        int safeLimit = Math.max(1, limit);
+        String sql = BASE_SELECT
+                + " WHERE a.Status = 'Open' ORDER BY a.`time` ASC, a.ActivityID DESC LIMIT ?";
+        List<Activity> result = new ArrayList<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, Registration.STATUS_REGISTERED);
+            ps.setInt(2, safeLimit);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.add(mapRow(rs));
@@ -91,44 +118,47 @@ public class ActivityDAO {
     public int create(Activity activity, String coverImageUrl) throws SQLException {
         String insertSql = """
                 INSERT INTO activities (
-                    ActivityName, Description, Location, Status, `time`,
+                    ActivityName, Category, Description, Location, Status, `time`,
                     RegistrationOpenDate, RegistrationDeadLine, MaxParticipants, CreateBy, CoverImageUrl
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, activity.getActivityName());
-            ps.setString(2, activity.getDescription());
-            ps.setString(3, activity.getLocation());
-            ps.setString(4, activity.getStatus() != null ? activity.getStatus() : Activity.STATUS_OPEN);
-            ps.setTimestamp(5, Timestamp.valueOf(activity.getTime()));
+            ps.setString(2, (activity.getCategory() != null && !activity.getCategory().isBlank())
+                    ? activity.getCategory()
+                    : Activity.DEFAULT_CATEGORY);
+            ps.setString(3, activity.getDescription());
+            ps.setString(4, activity.getLocation());
+            ps.setString(5, activity.getStatus() != null ? activity.getStatus() : Activity.STATUS_OPEN);
+            ps.setTimestamp(6, Timestamp.valueOf(activity.getTime()));
 
             if (activity.getRegistrationOpenDate() != null) {
-                ps.setTimestamp(6, Timestamp.valueOf(activity.getRegistrationOpenDate()));
-            } else {
-                ps.setNull(6, Types.TIMESTAMP);
-            }
-
-            if (activity.getRegistrationDeadline() != null) {
-                ps.setTimestamp(7, Timestamp.valueOf(activity.getRegistrationDeadline()));
+                ps.setTimestamp(7, Timestamp.valueOf(activity.getRegistrationOpenDate()));
             } else {
                 ps.setNull(7, Types.TIMESTAMP);
             }
 
-            if (activity.getMaxParticipants() != null && activity.getMaxParticipants() > 0) {
-                ps.setInt(8, activity.getMaxParticipants());
+            if (activity.getRegistrationDeadline() != null) {
+                ps.setTimestamp(8, Timestamp.valueOf(activity.getRegistrationDeadline()));
             } else {
-                ps.setNull(8, Types.INTEGER);
+                ps.setNull(8, Types.TIMESTAMP);
             }
 
-            ps.setInt(9, activity.getCreateBy());
+            if (activity.getMaxParticipants() != null && activity.getMaxParticipants() > 0) {
+                ps.setInt(9, activity.getMaxParticipants());
+            } else {
+                ps.setNull(9, Types.INTEGER);
+            }
+
+            ps.setInt(10, activity.getCreateBy());
 
             String cleanCover = (coverImageUrl != null && !coverImageUrl.isBlank()) ? coverImageUrl.trim() : null;
             if (cleanCover != null) {
-                ps.setString(10, cleanCover);
+                ps.setString(11, cleanCover);
             } else {
-                ps.setNull(10, Types.VARCHAR);
+                ps.setNull(11, Types.VARCHAR);
             }
 
             ps.executeUpdate();
@@ -145,7 +175,7 @@ public class ActivityDAO {
     public boolean update(Activity activity, String coverImageUrl) throws SQLException {
         String updateSql = """
                 UPDATE activities
-                SET ActivityName = ?, Description = ?, Location = ?, Status = ?,
+                SET ActivityName = ?, Category = ?, Description = ?, Location = ?, Status = ?,
                     `time` = ?, RegistrationOpenDate = ?, RegistrationDeadLine = ?,
                     MaxParticipants = ?, CoverImageUrl = ?
                 WHERE ActivityID = ?
@@ -154,47 +184,40 @@ public class ActivityDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(updateSql)) {
             ps.setString(1, activity.getActivityName());
-            ps.setString(2, activity.getDescription());
-            ps.setString(3, activity.getLocation());
-            ps.setString(4, activity.getStatus());
-            ps.setTimestamp(5, Timestamp.valueOf(activity.getTime()));
+            ps.setString(2, (activity.getCategory() != null && !activity.getCategory().isBlank())
+                    ? activity.getCategory()
+                    : Activity.DEFAULT_CATEGORY);
+            ps.setString(3, activity.getDescription());
+            ps.setString(4, activity.getLocation());
+            ps.setString(5, activity.getStatus());
+            ps.setTimestamp(6, Timestamp.valueOf(activity.getTime()));
 
             if (activity.getRegistrationOpenDate() != null) {
-                ps.setTimestamp(6, Timestamp.valueOf(activity.getRegistrationOpenDate()));
-            } else {
-                ps.setNull(6, Types.TIMESTAMP);
-            }
-
-            if (activity.getRegistrationDeadline() != null) {
-                ps.setTimestamp(7, Timestamp.valueOf(activity.getRegistrationDeadline()));
+                ps.setTimestamp(7, Timestamp.valueOf(activity.getRegistrationOpenDate()));
             } else {
                 ps.setNull(7, Types.TIMESTAMP);
             }
 
-            if (activity.getMaxParticipants() != null && activity.getMaxParticipants() > 0) {
-                ps.setInt(8, activity.getMaxParticipants());
+            if (activity.getRegistrationDeadline() != null) {
+                ps.setTimestamp(8, Timestamp.valueOf(activity.getRegistrationDeadline()));
             } else {
-                ps.setNull(8, Types.INTEGER);
+                ps.setNull(8, Types.TIMESTAMP);
+            }
+
+            if (activity.getMaxParticipants() != null && activity.getMaxParticipants() > 0) {
+                ps.setInt(9, activity.getMaxParticipants());
+            } else {
+                ps.setNull(9, Types.INTEGER);
             }
 
             String cleanCover = (coverImageUrl != null && !coverImageUrl.isBlank()) ? coverImageUrl.trim() : null;
             if (cleanCover != null) {
-                ps.setString(9, cleanCover);
+                ps.setString(10, cleanCover);
             } else {
-                ps.setNull(9, Types.VARCHAR);
+                ps.setNull(10, Types.VARCHAR);
             }
 
-            ps.setInt(10, activity.getActivityId());
-            return ps.executeUpdate() > 0;
-        }
-    }
-
-    public boolean updateStatus(int activityId, String newStatus) throws SQLException {
-        String sql = "UPDATE activities SET Status = ? WHERE ActivityID = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, newStatus);
-            ps.setInt(2, activityId);
+            ps.setInt(11, activity.getActivityId());
             return ps.executeUpdate() > 0;
         }
     }
@@ -226,6 +249,8 @@ public class ActivityDAO {
         Activity a = new Activity();
         a.setActivityId(rs.getInt("ActivityID"));
         a.setActivityName(rs.getString("ActivityName"));
+        String cat = rs.getString("Category");
+        a.setCategory((cat != null && !cat.isBlank()) ? cat : Activity.DEFAULT_CATEGORY);
         a.setDescription(rs.getString("Description"));
         a.setLocation(rs.getString("Location"));
         a.setStatus(rs.getString("Status"));

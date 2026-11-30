@@ -6,7 +6,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quản lý hoạt động – CTXH DUT</title>
+  <title>Quản lý chiến dịch – CTXH DUT</title>
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css">
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app-extra.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -20,9 +20,9 @@
 
       <main class="adm-main">
         <div class="adm-header">
-          <h2><i class="fa-solid fa-heart"></i> Quản lý hoạt động thiện nguyện</h2>
+          <h2><i class="fa-solid fa-heart"></i> Quản lý chiến dịch thiện nguyện</h2>
           <button type="button" class="btn-primary btn-sm" onclick="openCreateActivityModal()">
-            <i class="fa-solid fa-plus"></i> Tạo hoạt động mới
+            <i class="fa-solid fa-plus"></i> Tạo chiến dịch mới
           </button>
         </div>
 
@@ -44,9 +44,17 @@
         <form method="get" action="${pageContext.request.contextPath}/admin/activities" class="filter-bar" style="margin-bottom:18px">
           <input type="text"
                  name="q"
-                 placeholder="Tìm theo tên hoạt động, địa điểm..."
+                 placeholder="Tìm theo tên chiến dịch, địa điểm..."
                  value="<c:out value='${q}' />"
                  style="flex:2">
+
+          <select name="category" aria-label="Lọc theo danh mục">
+            <option value="">Tất cả danh mục</option>
+            <option value="Mùa hè xanh" ${selectedCategory == 'Mùa hè xanh' ? 'selected' : ''}>Mùa hè xanh</option>
+            <option value="Hiến máu nhân đạo" ${selectedCategory == 'Hiến máu nhân đạo' ? 'selected' : ''}>Hiến máu nhân đạo</option>
+            <option value="Tiếp sức mùa thi" ${selectedCategory == 'Tiếp sức mùa thi' ? 'selected' : ''}>Tiếp sức mùa thi</option>
+            <option value="Tình nguyện cộng đồng" ${selectedCategory == 'Tình nguyện cộng đồng' ? 'selected' : ''}>Tình nguyện cộng đồng</option>
+          </select>
 
           <select name="status" aria-label="Lọc theo trạng thái">
             <option value="">Tất cả trạng thái</option>
@@ -70,7 +78,7 @@
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Tên hoạt động</th>
+                <th>Tên chiến dịch</th>
                 <th>Thời gian & Địa điểm</th>
                 <th>Hạn đăng ký</th>
                 <th>Số lượng ĐK</th>
@@ -83,7 +91,7 @@
                 <c:when test="${empty activities}">
                   <tr>
                     <td colspan="7" style="text-align:center;padding:36px;color:#64748b">
-                      Chưa có hoạt động nào phù hợp.
+                      Chưa có chiến dịch nào phù hợp.
                     </td>
                   </tr>
                 </c:when>
@@ -93,11 +101,16 @@
                       <td>#<c:out value="${act.activityId}" /></td>
                       <td style="max-width:260px">
                         <div style="font-weight:700;color:#0f172a"><c:out value="${act.activityName}" /></div>
-                        <c:if test="${not empty act.creatorName}">
-                          <div style="font-size:11px;color:#64748b;margin-top:2px">
-                            Tạo bởi: <c:out value="${act.creatorName}" />
-                          </div>
-                        </c:if>
+                        <div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                          <span class="status-pill" style="background:#eef4fb;color:#0f4c81;font-size:11px">
+                            <c:out value="${act.category}" />
+                          </span>
+                          <c:if test="${not empty act.creatorName}">
+                            <span style="font-size:11px;color:#64748b">
+                              Tạo bởi: <c:out value="${act.creatorName}" />
+                            </span>
+                          </c:if>
+                        </div>
                       </td>
                       <td>
                         <c:if test="${act.time != null}">
@@ -194,9 +207,20 @@
         <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
         <input type="hidden" name="action" value="create">
 
-        <div class="m-field">
-          <label>Tên hoạt động *</label>
-          <input name="activityName" class="form-control" required maxlength="250" placeholder="Ví dụ: Chủ nhật Xanh tại bãi biển Nguyễn Tất Thành">
+        <div class="m-grid-2">
+          <div class="m-field">
+            <label>Tên chiến dịch / hoạt động *</label>
+            <input name="activityName" class="form-control" required maxlength="250" placeholder="Ví dụ: Chiến dịch Mùa Hè Xanh 2026">
+          </div>
+          <div class="m-field">
+            <label>Danh mục chiến dịch</label>
+            <select name="category" class="form-control">
+              <option value="Tình nguyện cộng đồng">Tình nguyện cộng đồng</option>
+              <option value="Mùa hè xanh">Mùa hè xanh</option>
+              <option value="Hiến máu nhân đạo">Hiến máu nhân đạo</option>
+              <option value="Tiếp sức mùa thi">Tiếp sức mùa thi</option>
+            </select>
+          </div>
         </div>
 
         <div class="m-grid-2">
@@ -288,9 +312,20 @@
           <input type="hidden" name="action" value="update">
           <input type="hidden" name="activityId" value="${editActivity.activityId}">
 
-          <div class="m-field">
-            <label>Tên hoạt động *</label>
-            <input name="activityName" class="form-control" required maxlength="250" value="<c:out value='${editActivity.activityName}' />">
+          <div class="m-grid-2">
+            <div class="m-field">
+              <label>Tên chiến dịch / hoạt động *</label>
+              <input name="activityName" class="form-control" required maxlength="250" value="<c:out value='${editActivity.activityName}' />">
+            </div>
+            <div class="m-field">
+              <label>Danh mục chiến dịch</label>
+              <select name="category" class="form-control">
+                <option value="Tình nguyện cộng đồng" ${editActivity.category == 'Tình nguyện cộng đồng' ? 'selected' : ''}>Tình nguyện cộng đồng</option>
+                <option value="Mùa hè xanh" ${editActivity.category == 'Mùa hè xanh' ? 'selected' : ''}>Mùa hè xanh</option>
+                <option value="Hiến máu nhân đạo" ${editActivity.category == 'Hiến máu nhân đạo' ? 'selected' : ''}>Hiến máu nhân đạo</option>
+                <option value="Tiếp sức mùa thi" ${editActivity.category == 'Tiếp sức mùa thi' ? 'selected' : ''}>Tiếp sức mùa thi</option>
+              </select>
+            </div>
           </div>
 
           <div class="m-grid-2">
@@ -387,6 +422,56 @@
           <a href="${pageContext.request.contextPath}/admin/activities" class="modal-close" style="text-decoration:none">✕</a>
         </div>
 
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+                    margin:10px 0 14px;padding:12px 16px;
+                    background:linear-gradient(135deg,#f0fdf4,#dcfce7);
+                    border:1px solid #86efac;border-radius:12px">
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#166534">
+              <i class="fa-solid fa-chart-simple"></i> Thống kê điểm danh thực tế
+            </div>
+            <div style="font-size:13px;color:#15803d;margin-top:3px">
+              <strong><c:out value="${activeRegCount}" /></strong> đã đăng ký &nbsp;·&nbsp;
+              <strong><c:out value="${attendedCount}" /></strong> đã điểm danh &nbsp;·&nbsp;
+              Tỷ lệ: <strong><c:out value="${attendanceRate}" />%</strong>
+            </div>
+          </div>
+
+          <c:if test="${activeRegCount > 0}">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <form method="post"
+                    action="${pageContext.request.contextPath}/admin/activities"
+                    style="display:inline;margin:0"
+                    data-confirm-title="Điểm danh tất cả"
+                    data-confirm-message="Xác nhận điểm danh có mặt cho toàn bộ <c:out value='${activeRegCount}' /> thành viên đã đăng ký?"
+                    data-confirm-ok="Điểm danh tất cả"
+                    data-confirm-type="success">
+                <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
+                <input type="hidden" name="action" value="attendAll">
+                <input type="hidden" name="activityId" value="${regActivity.activityId}">
+                <button type="submit" class="btn-approve">
+                  <i class="fa-solid fa-check-double"></i> Điểm danh tất cả
+                </button>
+              </form>
+
+              <form method="post"
+                    action="${pageContext.request.contextPath}/admin/activities"
+                    style="display:inline;margin:0"
+                    data-confirm-title="Đặt lại điểm danh"
+                    data-confirm-message="Đặt lại toàn bộ trạng thái điểm danh của hoạt động này về chưa điểm danh?"
+                    data-confirm-ok="Đặt lại"
+                    data-confirm-type="danger">
+                <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}' />">
+                <input type="hidden" name="action" value="resetAttendance">
+                <input type="hidden" name="activityId" value="${regActivity.activityId}">
+                <button type="submit" class="btn-del-sm">
+                  <i class="fa-solid fa-rotate-left"></i> Đặt lại
+                </button>
+              </form>
+            </div>
+          </c:if>
+        </div>
+
         <div class="table-wrap" style="margin-top:10px">
           <table>
             <thead>
@@ -459,6 +544,12 @@
                                 <button type="submit" class="btn-approve" title="Bấm để hủy điểm danh">
                                   <i class="fa-solid fa-check-double"></i> Có mặt
                                 </button>
+                                <c:if test="${reg.attendedAt != null}">
+                                  <div style="font-size:11px;color:#15803d;margin-top:4px">
+                                    <fmt:formatNumber value="${reg.attendedAt.dayOfMonth}" minIntegerDigits="2" />/<fmt:formatNumber value="${reg.attendedAt.monthValue}" minIntegerDigits="2" />/${reg.attendedAt.year}
+                                    <fmt:formatNumber value="${reg.attendedAt.hour}" minIntegerDigits="2" />:<fmt:formatNumber value="${reg.attendedAt.minute}" minIntegerDigits="2" />
+                                  </div>
+                                </c:if>
                               </c:when>
                               <c:otherwise>
                                 <button type="submit" class="btn-edit-sm" title="Bấm để xác nhận có mặt">

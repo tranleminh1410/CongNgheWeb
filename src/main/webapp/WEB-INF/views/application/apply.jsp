@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nộp hồ sơ thành viên - CTXH DUT</title>
+  <title>Đăng ký Tình nguyện viên - CTXH DUT</title>
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css">
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app-extra.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -48,9 +48,9 @@
         </c:when>
 
         <c:otherwise>
-          <h1 style="font-size:23px;font-weight:800;margin:0 0 6px;color:#111827">Nộp hồ sơ thành viên</h1>
+          <h1 style="font-size:23px;font-weight:800;margin:0 0 6px;color:#111827">Đăng ký Tình nguyện viên</h1>
           <p style="color:#6b7280;font-size:13px;margin:0 0 22px;line-height:1.55">
-            Hồ sơ sẽ được gửi đến Ban Quản Lý. Khi được duyệt, tài khoản sẽ được cấp để đăng nhập bằng Email hoặc MSSV.
+            Hồ sơ sẽ được gửi đến Ban Quản Lý. Khi được duyệt, tài khoản sẽ được cấp để đăng nhập bằng Email hoặc MSSV và đăng ký tham gia các chiến dịch thiện nguyện.
           </p>
 
           <c:if test="${not empty error}">

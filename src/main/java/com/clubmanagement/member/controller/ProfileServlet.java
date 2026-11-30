@@ -4,7 +4,11 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.Collections;
+import java.util.List;
 
+import com.clubmanagement.activity.bean.Registration;
+import com.clubmanagement.activity.dao.RegistrationDAO;
 import com.clubmanagement.auth.bean.User;
 import com.clubmanagement.auth.dao.UserDAO;
 import com.clubmanagement.common.security.PasswordUtil;
@@ -29,6 +33,7 @@ public class ProfileServlet extends HttpServlet {
 
     private final UserDAO userDAO = new UserDAO();
     private final MemberDAO memberDAO = new MemberDAO();
+    private final RegistrationDAO registrationDAO = new RegistrationDAO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -53,16 +58,33 @@ public class ProfileServlet extends HttpServlet {
         }
 
         String activeTab = request.getParameter("tab");
-        if (!"password".equals(activeTab)) {
+        if (!"password".equals(activeTab) && !"history".equals(activeTab)) {
             activeTab = "edit";
         }
 
         try {
             User user = userDAO.findById(userId);
             Member member = memberDAO.findByUserId(userId);
+            if ("history".equals(activeTab) && member == null) {
+                activeTab = "edit";
+            }
+
+            List<Registration> volunteerHistory = Collections.emptyList();
+            long attendedCount = 0;
+            long activeRegisteredCount = 0;
+            if (member != null) {
+                volunteerHistory = registrationDAO.findByMemberId(member.getMemberId());
+                attendedCount = volunteerHistory.stream().filter(Registration::isAttended).count();
+                activeRegisteredCount = volunteerHistory.stream()
+                        .filter(r -> Registration.STATUS_REGISTERED.equalsIgnoreCase(r.getStatus()))
+                        .count();
+            }
 
             request.setAttribute("accountUser", user);
             request.setAttribute("memberProfile", member);
+            request.setAttribute("volunteerHistory", volunteerHistory);
+            request.setAttribute("attendedCount", Long.valueOf(attendedCount));
+            request.setAttribute("activeRegisteredCount", Long.valueOf(activeRegisteredCount));
             request.setAttribute("activeTab", activeTab);
 
             request.getRequestDispatcher("/WEB-INF/views/profile/profile.jsp")

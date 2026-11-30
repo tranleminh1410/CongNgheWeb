@@ -10,7 +10,7 @@
         <h5>Liên kết</h5>
         <ul>
           <li><a href="${pageContext.request.contextPath}/">Trang chủ</a></li>
-          <li><a href="${pageContext.request.contextPath}/activities">Hoạt động</a></li>
+          <li><a href="${pageContext.request.contextPath}/activities">Chiến dịch</a></li>
           <li><a href="${pageContext.request.contextPath}/posts">Tin tức</a></li>
           <li><a href="${pageContext.request.contextPath}/profile">Hồ sơ</a></li>
         </ul>

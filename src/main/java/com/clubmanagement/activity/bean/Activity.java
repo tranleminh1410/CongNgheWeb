@@ -14,8 +14,11 @@ public class Activity implements Serializable {
     public static final String STATUS_COMPLETED = "Completed";
     public static final String STATUS_CANCELLED = "Cancelled";
 
+    public static final String DEFAULT_CATEGORY = "Tình nguyện cộng đồng";
+
     private int activityId;
     private String activityName;
+    private String category;
     private String description;
     private String location;
     private String status;
@@ -48,6 +51,14 @@ public class Activity implements Serializable {
 
     public void setActivityName(String activityName) {
         this.activityName = activityName;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
     }
 
     public String getDescription() {
@@ -154,14 +165,29 @@ public class Activity implements Serializable {
         return registrationDeadline != null && LocalDateTime.now().isAfter(registrationDeadline);
     }
 
+    public boolean isNotStarted() {
+        return registrationOpenDate != null && LocalDateTime.now().isBefore(registrationOpenDate);
+    }
+
+    public int getRemainingSlots() {
+        if (maxParticipants == null || maxParticipants <= 0) {
+            return -1;
+        }
+        return Math.max(0, maxParticipants - registeredCount);
+    }
+
+    public int getFillPercent() {
+        if (maxParticipants == null || maxParticipants <= 0) {
+            return 0;
+        }
+        return Math.min(100, (int) Math.round((registeredCount * 100.0) / maxParticipants));
+    }
+
     public boolean isOpenForRegistration() {
         if (!STATUS_OPEN.equalsIgnoreCase(status)) {
             return false;
         }
-        if (isFull() || isDeadlinePassed()) {
-            return false;
-        }
-        if (registrationOpenDate != null && LocalDateTime.now().isBefore(registrationOpenDate)) {
+        if (isFull() || isDeadlinePassed() || isNotStarted()) {
             return false;
         }
         return true;

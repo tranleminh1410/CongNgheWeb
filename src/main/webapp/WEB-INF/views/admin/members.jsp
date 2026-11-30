@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quản lý thành viên – CTXH DUT</title>
+  <title>Quản lý tình nguyện viên – CTXH DUT</title>
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css">
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app-extra.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -19,7 +19,7 @@
 
       <main class="adm-main">
         <div class="adm-header">
-          <h2><i class="fa-solid fa-user-group"></i> Quản lý thành viên</h2>
+          <h2><i class="fa-solid fa-user-group"></i> Quản lý tình nguyện viên</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <a href="${pageContext.request.contextPath}/admin/applications"
                class="btn-outline btn-sm"
@@ -32,7 +32,7 @@
               </c:if>
             </a>
             <button type="button" class="btn-primary btn-sm" onclick="openCreateModal()">
-              <i class="fa-solid fa-plus"></i> Thêm thành viên
+              <i class="fa-solid fa-plus"></i> Thêm tình nguyện viên
             </button>
           </div>
         </div>
@@ -88,7 +88,7 @@
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Thành viên</th>
+                <th>Tình nguyện viên</th>
                 <th>Lớp / Khoa</th>
                 <th>Chức vụ / Ban</th>
                 <th>Liên hệ</th>
@@ -101,7 +101,7 @@
                 <c:when test="${empty members}">
                   <tr>
                     <td colspan="7" style="text-align:center;padding:36px;color:#64748b">
-                      Không tìm thấy thành viên nào phù hợp.
+                      Không tìm thấy tình nguyện viên nào phù hợp.
                     </td>
                   </tr>
                 </c:when>

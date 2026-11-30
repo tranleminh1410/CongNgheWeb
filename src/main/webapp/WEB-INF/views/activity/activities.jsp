@@ -6,7 +6,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hoạt động – CTXH DUT</title>
+  <title>Chiến dịch thiện nguyện – CTXH DUT</title>
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css">
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app-extra.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -18,10 +18,10 @@
     <div class="page-hero">
       <div class="container">
         <div class="breadcrumb">
-          <a href="${pageContext.request.contextPath}/">Trang chủ</a> › <span>Hoạt động</span>
+          <a href="${pageContext.request.contextPath}/">Trang chủ</a> › <span>Chiến dịch thiện nguyện</span>
         </div>
-        <h1>Hoạt động <span>Thiện nguyện</span></h1>
-        <p>Khám phá và đăng ký tham gia các chương trình cộng đồng của Hội Công tác Xã hội DUT</p>
+        <h1>Chiến dịch <span>Thiện nguyện</span></h1>
+        <p>Khám phá và đăng ký tham gia các chiến dịch thiện nguyện cộng đồng của Đội CTXH DUT</p>
       </div>
     </div>
 
@@ -46,9 +46,17 @@
         <form method="get" action="${pageContext.request.contextPath}/activities" class="filter-bar" style="margin-bottom:28px">
           <input type="text"
                  name="q"
-                 placeholder="Tìm theo tên hoạt động, địa điểm..."
+                 placeholder="Tìm theo tên chiến dịch, địa điểm..."
                  value="<c:out value='${q}' />"
                  style="flex:2">
+
+          <select name="category" aria-label="Lọc theo danh mục">
+            <option value="">Tất cả danh mục</option>
+            <option value="Mùa hè xanh" ${selectedCategory == 'Mùa hè xanh' ? 'selected' : ''}>Mùa hè xanh</option>
+            <option value="Hiến máu nhân đạo" ${selectedCategory == 'Hiến máu nhân đạo' ? 'selected' : ''}>Hiến máu nhân đạo</option>
+            <option value="Tiếp sức mùa thi" ${selectedCategory == 'Tiếp sức mùa thi' ? 'selected' : ''}>Tiếp sức mùa thi</option>
+            <option value="Tình nguyện cộng đồng" ${selectedCategory == 'Tình nguyện cộng đồng' ? 'selected' : ''}>Tình nguyện cộng đồng</option>
+          </select>
 
           <select name="status" aria-label="Lọc theo trạng thái">
             <option value="">Tất cả trạng thái</option>
@@ -69,7 +77,7 @@
           <c:when test="${empty activities}">
             <div style="text-align:center;padding:60px 20px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;color:#64748b">
               <i class="fa-regular fa-calendar-xmark" style="font-size:36px;color:#cbd5e1;margin-bottom:12px;display:block"></i>
-              <p style="font-size:15px;margin-bottom:8px">Chưa có hoạt động nào phù hợp với bộ lọc hiện tại.</p>
+              <p style="font-size:15px;margin-bottom:8px">Chưa có chiến dịch nào phù hợp với bộ lọc hiện tại.</p>
             </div>
           </c:when>
           <c:otherwise>
@@ -92,7 +100,10 @@
                       </c:otherwise>
                     </c:choose>
 
-                    <div style="position:absolute;top:12px;left:12px;display:flex;gap:6px">
+                    <div style="position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap">
+                      <span class="status-pill" style="background:#ffffff;color:#0f4c81">
+                        <c:out value="${act.category}" />
+                      </span>
                       <c:choose>
                         <c:when test="${act.status == 'Open'}">
                           <span class="status-pill status-active">Đang mở</span>
@@ -143,9 +154,20 @@
                         <i class="fa-solid fa-users" style="width:18px;color:#0f4c81"></i>
                         Đã đăng ký: <strong><c:out value="${act.registeredCount}" /></strong>
                         <c:if test="${act.maxParticipants != null}">
-                          / <c:out value="${act.maxParticipants}" /> thành viên
+                          / <c:out value="${act.maxParticipants}" /> tình nguyện viên
+                          <span style="font-size:12px;color:${act.full ? '#dc2626' : '#16a34a'};font-weight:600">
+                            <c:choose>
+                              <c:when test="${act.full}">(Hết chỗ)</c:when>
+                              <c:otherwise>(Còn <c:out value="${act.remainingSlots}" /> chỗ)</c:otherwise>
+                            </c:choose>
+                          </span>
                         </c:if>
                       </div>
+                      <c:if test="${act.maxParticipants != null}">
+                        <div style="height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:2px 0">
+                          <div style="height:100%;width:${act.fillPercent}%;background:${act.full ? '#e8213a' : '#0f4c81'};border-radius:999px"></div>
+                        </div>
+                      </c:if>
                       <c:if test="${act.registrationDeadline != null}">
                         <div style="font-size:12px;color:#64748b">
                           <i class="fa-solid fa-hourglass-half" style="width:18px;color:#f59e0b"></i>
@@ -205,6 +227,7 @@
                             <c:otherwise>
                               <span style="font-size:12px;color:#94a3b8;font-weight:600">
                                 <c:choose>
+                                  <c:when test="${act.notStarted}">Chưa mở ĐK</c:when>
                                   <c:when test="${act.full}">Đã đủ số lượng</c:when>
                                   <c:when test="${act.deadlinePassed}">Hết hạn ĐK</c:when>
                                   <c:otherwise>Ngừng nhận ĐK</c:otherwise>
@@ -244,6 +267,9 @@
           <span style="font-size:18px;font-weight:800;color:#0f172a">
             <i class="fa-solid fa-heart" style="color:#e8213a"></i>
             <c:out value="${detailActivity.activityName}" />
+            <span class="status-pill" style="background:#eef4fb;color:#0f4c81;margin-left:6px;font-size:11px">
+              <c:out value="${detailActivity.category}" />
+            </span>
           </span>
           <a href="${pageContext.request.contextPath}/activities" class="modal-close" style="text-decoration:none">✕</a>
         </div>
@@ -272,7 +298,16 @@
             <strong><i class="fa-solid fa-users" style="color:#0f4c81"></i> Số lượng:</strong>
             <c:out value="${detailActivity.registeredCount}" />
             <c:if test="${detailActivity.maxParticipants != null}">
-              / <c:out value="${detailActivity.maxParticipants}" /> thành viên
+              / <c:out value="${detailActivity.maxParticipants}" /> tình nguyện viên
+              <span style="font-size:12px;color:${detailActivity.full ? '#dc2626' : '#16a34a'};font-weight:600">
+                <c:choose>
+                  <c:when test="${detailActivity.full}">(Hết chỗ)</c:when>
+                  <c:otherwise>(Còn <c:out value="${detailActivity.remainingSlots}" /> chỗ)</c:otherwise>
+                </c:choose>
+              </span>
+              <div style="height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:6px">
+                <div style="height:100%;width:${detailActivity.fillPercent}%;background:${detailActivity.full ? '#e8213a' : '#0f4c81'};border-radius:999px"></div>
+              </div>
             </c:if>
           </div>
           <div>
@@ -342,6 +377,16 @@
                   </button>
                 </form>
               </c:when>
+              <c:otherwise>
+                <span class="status-pill status-inactive">
+                  <c:choose>
+                    <c:when test="${detailActivity.notStarted}">Chưa mở ĐK</c:when>
+                    <c:when test="${detailActivity.full}">Đã đủ số lượng</c:when>
+                    <c:when test="${detailActivity.deadlinePassed}">Hết hạn ĐK</c:when>
+                    <c:otherwise>Ngừng nhận ĐK</c:otherwise>
+                  </c:choose>
+                </span>
+              </c:otherwise>
             </c:choose>
           </c:if>
         </div>

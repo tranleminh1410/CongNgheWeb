@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <c:set var="activeNav" value="home" scope="request" />
 <!DOCTYPE html>
 <html lang="vi">
@@ -35,7 +36,7 @@
         <c:choose>
           <c:when test="${empty sessionScope.userId}">
             <a href="${pageContext.request.contextPath}/apply" class="btn-primary" style="text-decoration:none;padding:13px 26px;font-size:15px;font-weight:700;box-shadow:0 4px 20px rgba(232,33,58,0.4)">
-              <i class="fa-solid fa-heart-circle-plus"></i> Tham gia ngay
+              <i class="fa-solid fa-heart-circle-plus"></i> Đăng ký Tình nguyện viên
             </a>
           </c:when>
           <c:otherwise>
@@ -45,7 +46,7 @@
           </c:otherwise>
         </c:choose>
         <a href="${pageContext.request.contextPath}/activities" class="btn-outline" style="text-decoration:none;padding:13px 26px;font-size:15px;font-weight:600;border-color:rgba(255,255,255,0.4);color:#ffffff;backdrop-filter:blur(8px);background:rgba(255,255,255,0.08)">
-          <i class="fa-solid fa-calendar-days"></i> Xem hoạt động
+          <i class="fa-solid fa-calendar-days"></i> Chiến dịch thiện nguyện
         </a>
       </div>
     </div>
@@ -107,15 +108,99 @@
     </div>
   </div>
 
+  <!-- Chiến dịch thiện nguyện nổi bật -->
+  <c:if test="${not empty featuredActivities}">
+    <div class="section" style="padding-top:20px">
+      <div class="container">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:24px">
+          <div>
+            <div class="section-label"><i class="fa-solid fa-fire" style="color:#e8213a"></i> Đang mở đăng ký</div>
+            <h2 style="font-size:26px;font-weight:800;color:#0f172a;margin:4px 0 0">Chiến dịch thiện nguyện nổi bật</h2>
+          </div>
+          <a href="${pageContext.request.contextPath}/activities" class="btn-outline btn-sm" style="text-decoration:none">
+            Xem tất cả chiến dịch <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+
+        <div class="grid grid-3" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:22px">
+          <c:forEach var="act" items="${featuredActivities}">
+            <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 16px rgba(15,76,129,0.06)">
+              <div style="height:170px;position:relative;background:linear-gradient(135deg,#0f4c81,#e8213a);overflow:hidden">
+                <c:choose>
+                  <c:when test="${not empty act.coverImageUrl}">
+                    <img src="<c:out value='${act.coverImageUrl}' />"
+                         alt="<c:out value='${act.activityName}' />"
+                         style="width:100%;height:100%;object-fit:cover">
+                  </c:when>
+                  <c:otherwise>
+                    <div style="width:100%;height:100%;display:grid;place-items:center;color:rgba(255,255,255,0.85);font-size:38px">
+                      <i class="fa-solid fa-hand-holding-heart"></i>
+                    </div>
+                  </c:otherwise>
+                </c:choose>
+                <div style="position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap">
+                  <span class="status-pill" style="background:#ffffff;color:#0f4c81">
+                    <c:out value="${act.category}" />
+                  </span>
+                  <span class="status-pill status-active">Đang mở</span>
+                </div>
+              </div>
+
+              <div style="padding:18px;flex:1;display:flex;flex-direction:column">
+                <h3 style="font-size:16px;font-weight:800;color:#0f172a;margin:0 0 10px;line-height:1.4">
+                  <a href="${pageContext.request.contextPath}/activities?id=${act.activityId}" style="color:inherit;text-decoration:none">
+                    <c:out value="${act.activityName}" />
+                  </a>
+                </h3>
+
+                <div style="font-size:13px;color:#475569;display:flex;flex-direction:column;gap:6px;margin-bottom:14px">
+                  <c:if test="${act.time != null}">
+                    <div>
+                      <i class="fa-regular fa-clock" style="width:18px;color:#e8213a"></i>
+                      <fmt:formatNumber value="${act.time.dayOfMonth}" minIntegerDigits="2" />/<fmt:formatNumber value="${act.time.monthValue}" minIntegerDigits="2" />/${act.time.year}
+                      <fmt:formatNumber value="${act.time.hour}" minIntegerDigits="2" />:<fmt:formatNumber value="${act.time.minute}" minIntegerDigits="2" />
+                    </div>
+                  </c:if>
+                  <div>
+                    <i class="fa-solid fa-location-dot" style="width:18px;color:#e8213a"></i>
+                    <c:out value="${not empty act.location ? act.location : 'Đang cập nhật địa điểm'}" />
+                  </div>
+                  <div>
+                    <i class="fa-solid fa-users" style="width:18px;color:#0f4c81"></i>
+                    Đã đăng ký: <strong><c:out value="${act.registeredCount}" /></strong>
+                    <c:if test="${act.maxParticipants != null}">
+                      / <c:out value="${act.maxParticipants}" /> tình nguyện viên
+                    </c:if>
+                  </div>
+                  <c:if test="${act.maxParticipants != null}">
+                    <div style="height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden">
+                      <div style="height:100%;width:${act.fillPercent}%;background:${act.full ? '#e8213a' : '#0f4c81'};border-radius:999px"></div>
+                    </div>
+                  </c:if>
+                </div>
+
+                <div style="margin-top:auto;padding-top:12px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center">
+                  <a href="${pageContext.request.contextPath}/activities?id=${act.activityId}" class="btn-primary btn-sm" style="text-decoration:none">
+                    <i class="fa-solid fa-circle-info"></i> Chi tiết &amp; Đăng ký
+                  </a>
+                </div>
+              </div>
+            </div>
+          </c:forEach>
+        </div>
+      </div>
+    </div>
+  </c:if>
+
   <!-- CTA -->
   <div class="section">
     <div class="container">
       <div class="cta-section">
-        <h2>Sẵn sàng gia nhập CLB?</h2>
-        <p>Hãy cùng chúng tôi tạo nên những điều ý nghĩa. Đăng ký ngay hôm nay để tham gia cộng đồng hơn 200 thành viên tích cực.</p>
+        <h2>Sẵn sàng chung tay vì cộng đồng?</h2>
+        <p>Hãy cùng chúng tôi tạo nên những điều ý nghĩa. Đăng ký làm Tình nguyện viên ngay hôm nay để tham gia các chiến dịch thiện nguyện.</p>
         <div class="cta-buttons">
           <a href="${pageContext.request.contextPath}/apply" class="btn-primary" style="text-decoration:none">
-            <i class="fa-solid fa-heart-circle-plus"></i> Đăng ký thành viên
+            <i class="fa-solid fa-heart-circle-plus"></i> Đăng ký Tình nguyện viên
           </a>
           <a href="${pageContext.request.contextPath}/activities" class="btn-outline" style="text-decoration:none">
             Khám phá hoạt động

@@ -63,12 +63,13 @@ public class AdminActivityServlet extends HttpServlet {
         }
 
         String q = trimParam(request.getParameter("q"));
+        String category = trimParam(request.getParameter("category"));
         String status = trimParam(request.getParameter("status"));
         String editIdParam = trimParam(request.getParameter("editId"));
         String regActivityIdParam = trimParam(request.getParameter("regActivityId"));
 
         try {
-            List<Activity> activities = activityDAO.search(q, status);
+            List<Activity> activities = activityDAO.search(q, category, status);
 
             if (!editIdParam.isEmpty()) {
                 try {
@@ -87,8 +88,22 @@ public class AdminActivityServlet extends HttpServlet {
                     Activity regActivity = activityDAO.findById(regActId);
                     if (regActivity != null) {
                         List<Registration> registrations = registrationDAO.findByActivityId(regActId);
+                        long activeRegCount = registrations.stream()
+                                .filter(r -> Registration.STATUS_REGISTERED.equalsIgnoreCase(r.getStatus()))
+                                .count();
+                        long attendedCount = registrations.stream()
+                                .filter(r -> Registration.STATUS_REGISTERED.equalsIgnoreCase(r.getStatus())
+                                        && r.isAttended())
+                                .count();
+                        long attendanceRate = (activeRegCount > 0)
+                                ? Math.round((attendedCount * 100.0) / activeRegCount)
+                                : 0;
+
                         request.setAttribute("regActivity", regActivity);
                         request.setAttribute("registrations", registrations);
+                        request.setAttribute("activeRegCount", Long.valueOf(activeRegCount));
+                        request.setAttribute("attendedCount", Long.valueOf(attendedCount));
+                        request.setAttribute("attendanceRate", Long.valueOf(attendanceRate));
                     }
                 } catch (NumberFormatException ignored) {
                 }
@@ -96,6 +111,7 @@ public class AdminActivityServlet extends HttpServlet {
 
             request.setAttribute("activities", activities);
             request.setAttribute("q", q);
+            request.setAttribute("selectedCategory", category);
             request.setAttribute("selectedStatus", status);
             request.setAttribute("activeAdminMenu", "activities");
 
@@ -128,6 +144,20 @@ public class AdminActivityServlet extends HttpServlet {
                 case "delete" -> handleDelete(request, session);
                 case "toggleAttendance" -> {
                     int regActivityId = handleToggleAttendance(request, session, adminUserId);
+                    if (regActivityId > 0) {
+                        response.sendRedirect(request.getContextPath() + "/admin/activities?regActivityId=" + regActivityId);
+                        return;
+                    }
+                }
+                case "attendAll" -> {
+                    int regActivityId = handleBulkAttendance(request, session, adminUserId, true);
+                    if (regActivityId > 0) {
+                        response.sendRedirect(request.getContextPath() + "/admin/activities?regActivityId=" + regActivityId);
+                        return;
+                    }
+                }
+                case "resetAttendance" -> {
+                    int regActivityId = handleBulkAttendance(request, session, adminUserId, false);
                     if (regActivityId > 0) {
                         response.sendRedirect(request.getContextPath() + "/admin/activities?regActivityId=" + regActivityId);
                         return;
@@ -191,6 +221,7 @@ public class AdminActivityServlet extends HttpServlet {
             HttpSession session,
             String existingCoverUrl) throws IOException, ServletException {
         String name = trimParam(request.getParameter("activityName"));
+        String category = trimParam(request.getParameter("category"));
         String location = trimParam(request.getParameter("location"));
         String description = trimParam(request.getParameter("description"));
         String status = trimParam(request.getParameter("status"));
@@ -205,6 +236,10 @@ public class AdminActivityServlet extends HttpServlet {
         }
         if (name.length() > 250) {
             session.setAttribute(FLASH_ERROR, "Tên hoạt động không được vượt quá 250 ký tự.");
+            return null;
+        }
+        if (category.length() > 100) {
+            session.setAttribute(FLASH_ERROR, "Danh mục chiến dịch không được vượt quá 100 ký tự.");
             return null;
         }
         if (location.length() > 200) {
@@ -263,6 +298,7 @@ public class AdminActivityServlet extends HttpServlet {
 
         Activity activity = new Activity();
         activity.setActivityName(name);
+        activity.setCategory(category.isEmpty() ? Activity.DEFAULT_CATEGORY : category);
         activity.setLocation(location.isEmpty() ? null : location);
         activity.setDescription(description.isEmpty() ? null : description);
         activity.setStatus(normalizedStatus);
@@ -315,6 +351,28 @@ public class AdminActivityServlet extends HttpServlet {
                     attended ? "Đã xác nhận điểm danh thành viên." : "Đã hủy điểm danh thành viên.");
         } else {
             session.setAttribute(FLASH_ERROR, "Không thể cập nhật điểm danh.");
+        }
+        return activityId;
+    }
+
+    private int handleBulkAttendance(HttpServletRequest request, HttpSession session, int adminUserId, boolean attended)
+            throws SQLException {
+        int activityId;
+        try {
+            activityId = Integer.parseInt(trimParam(request.getParameter("activityId")));
+        } catch (NumberFormatException e) {
+            session.setAttribute(FLASH_ERROR, "Mã hoạt động không hợp lệ.");
+            return 0;
+        }
+
+        int updated = registrationDAO.updateAllAttendance(activityId, attended, adminUserId);
+        if (updated > 0) {
+            session.setAttribute(FLASH_SUCCESS,
+                    attended
+                            ? "Đã điểm danh tất cả (" + updated + " thành viên)."
+                            : "Đã đặt lại điểm danh (" + updated + " thành viên).");
+        } else {
+            session.setAttribute(FLASH_ERROR, "Không có lượt đăng ký hợp lệ nào để cập nhật.");
         }
         return activityId;
     }

@@ -85,8 +85,8 @@
       </form>
 
       <div class="am-switch">
-        Chưa là thành viên?
-        <a href="${pageContext.request.contextPath}/apply" class="am-link">Nộp hồ sơ</a>
+        Chưa là tình nguyện viên?
+        <a href="${pageContext.request.contextPath}/apply" class="am-link">Đăng ký Tình nguyện viên</a>
       </div>
     </div>
   </main>

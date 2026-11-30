@@ -64,11 +64,12 @@ public class ActivityListServlet extends HttpServlet {
         }
 
         String q = trimParam(request.getParameter("q"));
+        String category = trimParam(request.getParameter("category"));
         String status = trimParam(request.getParameter("status"));
         String idParam = trimParam(request.getParameter("id"));
 
         try {
-            List<Activity> activities = activityDAO.search(q, status);
+            List<Activity> activities = activityDAO.search(q, category, status);
             Set<Integer> registeredIds = (memberId != null)
                     ? registrationDAO.findActiveRegisteredActivityIdsByMember(memberId)
                     : Collections.emptySet();
@@ -91,6 +92,7 @@ public class ActivityListServlet extends HttpServlet {
             request.setAttribute("activities", activities);
             request.setAttribute("registeredIds", registeredIds);
             request.setAttribute("q", q);
+            request.setAttribute("selectedCategory", category);
             request.setAttribute("selectedStatus", status);
             request.setAttribute("activeNav", "activities");
 

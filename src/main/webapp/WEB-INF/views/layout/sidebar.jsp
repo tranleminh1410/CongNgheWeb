@@ -12,7 +12,7 @@
   <a href="${pageContext.request.contextPath}/admin/members"
      class="adm-item ${activeAdminMenu == 'members' ? 'active' : ''}"
      style="text-decoration:none">
-    <span class="ico"><i class="fa-solid fa-user-group"></i></span> Thành viên
+    <span class="ico"><i class="fa-solid fa-user-group"></i></span> Tình nguyện viên
   </a>
   <a href="${pageContext.request.contextPath}/admin/applications"
      class="adm-item ${activeAdminMenu == 'applications' ? 'active' : ''}"
@@ -22,7 +22,7 @@
   <a href="${pageContext.request.contextPath}/admin/activities"
      class="adm-item ${activeAdminMenu == 'activities' ? 'active' : ''}"
      style="text-decoration:none">
-    <span class="ico"><i class="fa-solid fa-heart"></i></span> Hoạt động
+    <span class="ico"><i class="fa-solid fa-heart"></i></span> Chiến dịch
   </a>
   <a href="${pageContext.request.contextPath}/admin/posts"
      class="adm-item ${activeAdminMenu == 'posts' ? 'active' : ''}"

@@ -31,7 +31,7 @@
             <div class="stat-ico r"><i class="fa-solid fa-user-group"></i></div>
             <div>
               <div class="stat-num"><c:out value="${totalMembers}" /></div>
-              <div class="stat-lbl">Tổng thành viên (<c:out value="${activeMembers}" /> hoạt động)</div>
+              <div class="stat-lbl">Tổng tình nguyện viên (<c:out value="${activeMembers}" /> hoạt động)</div>
             </div>
           </div>
 
@@ -47,7 +47,7 @@
             <div class="stat-ico b"><i class="fa-solid fa-heart"></i></div>
             <div>
               <div class="stat-num"><c:out value="${openActivities}" /></div>
-              <div class="stat-lbl">Hoạt động đang mở</div>
+              <div class="stat-lbl">Chiến dịch đang mở</div>
             </div>
           </div>
 
@@ -65,7 +65,7 @@
           <div style="font-size:15px;font-weight:700;margin-bottom:14px">Truy cập nhanh</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <a href="${pageContext.request.contextPath}/admin/members" class="btn-primary btn-sm" style="text-decoration:none">
-              <i class="fa-solid fa-user-group"></i> Quản lý thành viên
+              <i class="fa-solid fa-user-group"></i> Quản lý tình nguyện viên
             </a>
             <a href="${pageContext.request.contextPath}/admin/applications" class="btn-outline btn-sm" style="text-decoration:none">
               <i class="fa-solid fa-file-signature"></i> Duyệt hồ sơ ứng tuyển
@@ -74,7 +74,7 @@
               </c:if>
             </a>
             <a href="${pageContext.request.contextPath}/admin/activities" class="btn-outline btn-sm" style="text-decoration:none">
-              <i class="fa-solid fa-heart"></i> Quản lý hoạt động
+              <i class="fa-solid fa-heart"></i> Quản lý chiến dịch
             </a>
             <a href="${pageContext.request.contextPath}/admin/posts" class="btn-outline btn-sm" style="text-decoration:none">
               <i class="fa-solid fa-newspaper"></i> Quản lý tin tức

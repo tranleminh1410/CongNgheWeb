@@ -49,7 +49,7 @@
                       <c:out value="${memberProfile.position}" />
                     </c:when>
                     <c:otherwise>
-                      <c:out value="${sessionScope.role}" /> CTXH DUT
+                      ${sessionScope.role == 'Admin' ? 'Quản trị viên CTXH DUT' : 'Thành viên CTXH DUT'}
                     </c:otherwise>
                   </c:choose>
                 </div>
@@ -137,6 +137,12 @@
                  class="profile-tab-link ${activeTab == 'edit' ? 'active' : ''}">
                 <i class="fa-solid fa-user-pen"></i> Chỉnh sửa hồ sơ
               </a>
+              <c:if test="${not empty memberProfile}">
+                <a href="${pageContext.request.contextPath}/profile?tab=history"
+                   class="profile-tab-link ${activeTab == 'history' ? 'active' : ''}">
+                  <i class="fa-solid fa-clock-rotate-left"></i> Lịch sử tình nguyện
+                </a>
+              </c:if>
               <a href="${pageContext.request.contextPath}/profile?tab=password"
                  class="profile-tab-link ${activeTab == 'password' ? 'active' : ''}">
                 <i class="fa-solid fa-key"></i> Đổi mật khẩu
@@ -158,6 +164,109 @@
             </c:if>
 
             <c:choose>
+              <c:when test="${activeTab == 'history' and not empty memberProfile}">
+                <div class="profile-panel-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px">
+                    <div>
+                      <h2 style="font-size:19px;font-weight:800;margin:0 0 4px;color:#0f172a">Hồ sơ đóng góp &amp; Lịch sử tình nguyện</h2>
+                      <p style="font-size:13px;color:#64748b;margin:0">
+                        Theo dõi các chiến dịch thiện nguyện bạn đã đăng ký và được xác nhận tham gia.
+                      </p>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <span class="status-pill" style="background:#eef4fb;color:#0f4c81">
+                        Đã đăng ký: <c:out value="${activeRegisteredCount}" />
+                      </span>
+                      <span class="status-pill status-active">
+                        Đã tham gia: <c:out value="${attendedCount}" />
+                      </span>
+                    </div>
+                  </div>
+
+                  <c:choose>
+                    <c:when test="${empty volunteerHistory}">
+                      <div style="text-align:center;padding:36px 20px;color:#64748b;border:1px dashed #cbd5e1;border-radius:12px">
+                        <i class="fa-regular fa-calendar-check" style="font-size:30px;color:#cbd5e1;margin-bottom:10px;display:block"></i>
+                        <p style="font-size:14px;margin:0 0 14px">Bạn chưa đăng ký tham gia chiến dịch thiện nguyện nào.</p>
+                        <a href="${pageContext.request.contextPath}/activities" class="btn-primary btn-sm" style="text-decoration:none">
+                          <i class="fa-solid fa-heart"></i> Khám phá hoạt động
+                        </a>
+                      </div>
+                    </c:when>
+                    <c:otherwise>
+                      <div class="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Chiến dịch / Hoạt động</th>
+                              <th>Thời gian</th>
+                              <th>Địa điểm</th>
+                              <th>Trạng thái ĐK</th>
+                              <th>Điểm danh</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <c:forEach var="reg" items="${volunteerHistory}">
+                              <tr>
+                                <td style="font-weight:700">
+                                  <a href="${pageContext.request.contextPath}/activities?id=${reg.activityId}"
+                                     style="color:#0f172a;text-decoration:none">
+                                    <c:out value="${reg.activityName}" />
+                                  </a>
+                                </td>
+                                <td style="white-space:nowrap;font-size:13px">
+                                  <c:if test="${reg.activityTime != null}">
+                                    <fmt:formatNumber value="${reg.activityTime.dayOfMonth}" minIntegerDigits="2" />/<fmt:formatNumber value="${reg.activityTime.monthValue}" minIntegerDigits="2" />/${reg.activityTime.year}
+                                    <fmt:formatNumber value="${reg.activityTime.hour}" minIntegerDigits="2" />:<fmt:formatNumber value="${reg.activityTime.minute}" minIntegerDigits="2" />
+                                  </c:if>
+                                </td>
+                                <td style="font-size:13px;color:#475569">
+                                  <c:out value="${not empty reg.activityLocation ? reg.activityLocation : '—'}" />
+                                </td>
+                                <td>
+                                  <c:choose>
+                                    <c:when test="${reg.status == 'Registered'}">
+                                      <span class="status-pill status-active">Đã đăng ký</span>
+                                    </c:when>
+                                    <c:otherwise>
+                                      <span class="status-pill status-inactive">Đã hủy</span>
+                                    </c:otherwise>
+                                  </c:choose>
+                                </td>
+                                <td>
+                                  <c:choose>
+                                    <c:when test="${reg.attended}">
+                                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                                        <span class="status-pill status-active">
+                                          <i class="fa-solid fa-check-double"></i> Đã tham gia
+                                        </span>
+                                        <button type="button"
+                                                class="btn-edit-sm"
+                                                data-activity-name="<c:out value='${reg.activityName}' />"
+                                                data-activity-time="<c:if test='${reg.activityTime != null}'><fmt:formatNumber value='${reg.activityTime.dayOfMonth}' minIntegerDigits='2' />/<fmt:formatNumber value='${reg.activityTime.monthValue}' minIntegerDigits='2' />/${reg.activityTime.year} <fmt:formatNumber value='${reg.activityTime.hour}' minIntegerDigits='2' />:<fmt:formatNumber value='${reg.activityTime.minute}' minIntegerDigits='2' /></c:if>"
+                                                data-activity-location="<c:out value='${not empty reg.activityLocation ? reg.activityLocation : "Đà Nẵng"}' />"
+                                                data-attended-at="<c:if test='${reg.attendedAt != null}'><fmt:formatNumber value='${reg.attendedAt.dayOfMonth}' minIntegerDigits='2' />/<fmt:formatNumber value='${reg.attendedAt.monthValue}' minIntegerDigits='2' />/${reg.attendedAt.year} <fmt:formatNumber value='${reg.attendedAt.hour}' minIntegerDigits='2' />:<fmt:formatNumber value='${reg.attendedAt.minute}' minIntegerDigits='2' /></c:if>"
+                                                onclick="openCertificateModal(this)">
+                                          <i class="fa-solid fa-award"></i> Chứng nhận
+                                        </button>
+                                      </div>
+                                    </c:when>
+                                    <c:when test="${reg.status == 'Registered'}">
+                                      <span class="status-pill status-pending">Chưa điểm danh</span>
+                                    </c:when>
+                                    <c:otherwise>—</c:otherwise>
+                                  </c:choose>
+                                </td>
+                              </tr>
+                            </c:forEach>
+                          </tbody>
+                        </table>
+                      </div>
+                    </c:otherwise>
+                  </c:choose>
+                </div>
+              </c:when>
+
               <c:when test="${activeTab == 'password'}">
                 <div class="profile-panel-card">
                   <h2 style="font-size:19px;font-weight:800;margin:0 0 6px;color:#0f172a">Đổi mật khẩu</h2>
@@ -283,9 +392,99 @@
     </div>
   </div>
 
+  <!-- MODAL GIAY CHUNG NHAN THAM GIA HOAT DONG THIEN NGUYEN -->
+  <c:if test="${not empty memberProfile}">
+    <div class="modal-overlay" id="certificateModal">
+      <div class="modal cert-modal-box" style="max-width:760px;max-height:92vh;overflow-y:auto">
+        <div class="modal-header cert-no-print">
+          <span style="font-size:17px;font-weight:800;color:#0f172a">
+            <i class="fa-solid fa-award" style="color:#e8213a"></i> Giấy chứng nhận tham gia
+          </span>
+          <button type="button" class="modal-close" onclick="closeCertificateModal()">✕</button>
+        </div>
+
+        <div class="cert-sheet">
+          <div class="cert-border">
+            <div class="cert-header-org">
+              <div class="cert-motto">
+                <div style="font-weight:800">TRƯỜNG ĐẠI HỌC BÁCH KHOA – ĐẠI HỌC ĐÀ NẴNG</div>
+                <div>ĐỘI CÔNG TÁC XÃ HỘI DUT</div>
+              </div>
+              <div class="cert-motto">
+                <div style="font-weight:800">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+                <div>Độc lập - Tự do - Hạnh phúc</div>
+              </div>
+            </div>
+
+            <div class="cert-title">GIẤY CHỨNG NHẬN</div>
+            <div class="cert-subtitle">CHỨNG NHẬN THAM GIA HOẠT ĐỘNG THIỆN NGUYỆN</div>
+
+            <div class="cert-body">
+              <p class="cert-intro">Ban Chủ nhiệm Đội Công tác Xã hội DUT trân trọng chứng nhận tình nguyện viên:</p>
+              <div class="cert-name"><c:out value="${memberProfile.fullName}" /></div>
+              <div class="cert-volunteer-meta">
+                MSSV: <strong><c:out value="${not empty memberProfile.studentCode ? memberProfile.studentCode : '—'}" /></strong>
+                &nbsp;·&nbsp;
+                Khoa: <strong><c:out value="${not empty memberProfile.faculty ? memberProfile.faculty : 'ĐH Bách Khoa Đà Nẵng'}" /></strong>
+              </div>
+
+              <p class="cert-intro" style="margin-top:16px">Đã tích cực tham gia và hoàn thành chiến dịch thiện nguyện:</p>
+              <div class="cert-activity-name" id="certActivityName">—</div>
+
+              <div class="cert-meta-grid">
+                <div>
+                  <span>Thời gian tổ chức:</span>
+                  <strong id="certActivityTime">—</strong>
+                </div>
+                <div>
+                  <span>Địa điểm:</span>
+                  <strong id="certActivityLocation">—</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="cert-footer">
+              <div class="cert-stamp">
+                <div style="font-size:12px;color:#64748b">Xác nhận điểm danh lúc</div>
+                <strong id="certAttendedAt" style="font-size:13px;color:#0f4c81">—</strong>
+              </div>
+              <div class="cert-sign">
+                <div style="font-size:12px;color:#64748b;font-style:italic">Đà Nẵng, năm 2026</div>
+                <div style="font-weight:800;color:#0f172a;margin-top:4px">TM. BAN CHỦ NHIỆM ĐỘI CTXH DUT</div>
+                <div class="cert-sign-badge">
+                  <i class="fa-solid fa-certificate"></i> ĐÃ XÁC NHẬN THAM GIA
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cert-actions cert-no-print">
+          <button type="button" class="btn-outline btn-sm" onclick="closeCertificateModal()">Đóng</button>
+          <button type="button" class="btn-primary btn-sm" onclick="window.print()">
+            <i class="fa-solid fa-print"></i> In / Lưu PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </c:if>
+
   <jsp:include page="/WEB-INF/views/layout/footer.jsp" />
 
   <script>
+    function openCertificateModal(btn) {
+      var modal = document.getElementById('certificateModal');
+      if (!modal || !btn) return;
+      document.getElementById('certActivityName').textContent = btn.dataset.activityName || '—';
+      document.getElementById('certActivityTime').textContent = btn.dataset.activityTime || 'Đang cập nhật';
+      document.getElementById('certActivityLocation').textContent = btn.dataset.activityLocation || 'Đà Nẵng';
+      document.getElementById('certAttendedAt').textContent = btn.dataset.attendedAt || 'Đã xác nhận';
+      modal.classList.add('open');
+    }
+    function closeCertificateModal() {
+      var modal = document.getElementById('certificateModal');
+      if (modal) modal.classList.remove('open');
+    }
     function updateProfilePwdStrength(val) {
       var bars = document.querySelectorAll('#profilePwdBars .pwd-bar');
       var score = 0;

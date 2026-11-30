@@ -22,7 +22,7 @@
         <div class="adm-header">
           <div>
             <h2>
-              <i class="fa-solid fa-file-signature"></i> Hồ sơ ứng tuyển thành viên
+              <i class="fa-solid fa-file-signature"></i> Hồ sơ ứng tuyển tình nguyện viên
               <c:if test="${pendingCount > 0}">
                 <span style="display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:#e8213a;color:#fff;font-size:12px;vertical-align:middle">
                   <c:out value="${pendingCount}" /> chờ duyệt

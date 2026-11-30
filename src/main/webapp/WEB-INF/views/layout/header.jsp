@@ -9,9 +9,9 @@
 
     <nav class="nav-link">
       <a href="${pageContext.request.contextPath}/" class="${activeNav == 'home' ? 'active' : ''}">Trang chủ</a>
-      <a href="${pageContext.request.contextPath}/activities" class="${activeNav == 'activities' ? 'active' : ''}">Hoạt động</a>
+      <a href="${pageContext.request.contextPath}/activities" class="${activeNav == 'activities' ? 'active' : ''}">Chiến dịch</a>
       <a href="${pageContext.request.contextPath}/posts" class="${activeNav == 'posts' ? 'active' : ''}">Tin Tức</a>
-      <a href="${pageContext.request.contextPath}/members" class="${activeNav == 'members' ? 'active' : ''}">Thành Viên</a>
+      <a href="${pageContext.request.contextPath}/members" class="${activeNav == 'members' ? 'active' : ''}">Tình nguyện viên</a>
     </nav>
 
     <div class="nav-right">
@@ -41,7 +41,7 @@
         </c:when>
         <c:otherwise>
           <a href="${pageContext.request.contextPath}/login" class="login" style="text-decoration:none">Đăng Nhập</a>
-          <a href="${pageContext.request.contextPath}/apply" class="signup" style="text-decoration:none">Nộp Hồ Sơ</a>
+          <a href="${pageContext.request.contextPath}/apply" class="signup" style="text-decoration:none">Đăng ký TNV</a>
         </c:otherwise>
       </c:choose>
     </div>

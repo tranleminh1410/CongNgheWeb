@@ -115,6 +115,7 @@ CREATE TABLE `memberapplications` (
 CREATE TABLE `activities` (
   `ActivityID` int(11) NOT NULL AUTO_INCREMENT,
   `ActivityName` varchar(250) NOT NULL,
+  `Category` varchar(100) NOT NULL DEFAULT 'Tình nguyện cộng đồng',
   `Description` varchar(5000) DEFAULT NULL,
   `Location` varchar(200) DEFAULT NULL,
   `Status` varchar(20) NOT NULL DEFAULT 'Open',
@@ -199,20 +200,23 @@ INSERT INTO `memberapplications` (`MemberApplicationID`, `StudentCode`, `FullNam
 (1, '102220001', 'Nguyễn Văn An', '22T_DT1', 'Công nghệ Thông tin', '2004-05-15', 'nguyenvanan.dut@gmail.com', '0905123456', 'Mong muốn đóng góp cho các hoạt động cộng đồng.', 'Approved', '2026-11-21 15:00:00', '2026-11-22 08:30:00', 1),
 (2, '102240108', 'Lê Hoàng Dung', '24T_DT2', 'Công nghệ Thông tin', '2006-09-12', 'lehoangdung.dut@gmail.com', '0914555666', 'Em yêu thích hoạt động dạy học cho trẻ em vùng cao và bảo vệ môi trường.', 'Pending', '2026-11-29 14:20:00', NULL, NULL);
 
-INSERT INTO `activities` (`ActivityID`, `ActivityName`, `Description`, `Location`, `Status`, `time`, `RegistrationOpenDate`, `RegistrationDeadLine`, `CreateAt`, `MaxParticipants`, `CreateBy`) VALUES
-(1, 'Chủ nhật Xanh – Làm sạch bãi biển Nguyễn Tất Thành', 'Thu gom rác thải nhựa dọc tuyến đường biển Nguyễn Tất Thành và tuyên truyền bảo vệ môi trường biển.', 'Bãi biển Nguyễn Tất Thành, Liên Chiểu, Đà Nẵng', 'Open', '2026-12-13 07:00:00', '2026-11-25 00:00:00', '2026-12-11 23:59:00', '2026-11-25 09:00:00', 40, 1),
-(2, 'Đông Ấm Vùng Cao 2026 – Trao quà tại Nam Giang', 'Quyên góp áo ấm, sách vở và tổ chức giao lưu văn nghệ cùng học sinh tiểu học vùng cao.', 'Huyện Nam Giang, Quảng Nam', 'Open', '2026-12-20 06:00:00', '2026-11-28 00:00:00', '2026-12-17 22:00:00', '2026-11-28 10:00:00', 30, 1),
-(3, 'Ngày hội Hiến máu Nhân đạo Bách Khoa', 'Phối hợp cùng Hội Chữ thập đỏ tổ chức hiến máu tình nguyện tại sảnh khu F.', 'Sảnh Khu F – ĐH Bách Khoa Đà Nẵng', 'Completed', '2026-11-15 07:30:00', '2026-11-01 00:00:00', '2026-11-13 23:59:00', '2026-11-01 08:00:00', 50, 1);
+INSERT INTO `activities` (`ActivityID`, `ActivityName`, `Category`, `Description`, `Location`, `Status`, `time`, `RegistrationOpenDate`, `RegistrationDeadLine`, `CreateAt`, `MaxParticipants`, `CreateBy`) VALUES
+(1, 'Chiến dịch Mùa Hè Xanh DUT 2026', 'Mùa hè xanh', 'Xây dựng tuyến đường thắp sáng làng quê, dạy học hè cho thiếu nhi và hỗ trợ nông thôn mới tại Hòa Vang.', 'Xã Hòa Bắc, Huyện Hòa Vang, Đà Nẵng', 'Open', '2026-12-27 06:30:00', '2026-11-25 00:00:00', '2026-12-24 23:59:00', '2026-11-25 08:00:00', 60, 1),
+(2, 'Ngày hội Hiến máu Nhân đạo – Giọt hồng Bách Khoa', 'Hiến máu nhân đạo', 'Phối hợp cùng Hội Chữ thập đỏ thành phố tổ chức hiến máu tình nguyện tại sảnh khu F.', 'Sảnh Khu F – ĐH Bách Khoa Đà Nẵng', 'Open', '2026-12-18 07:30:00', '2026-11-26 00:00:00', '2026-12-16 23:59:00', '2026-11-26 08:00:00', 80, 1),
+(3, 'Chủ nhật Xanh – Làm sạch bãi biển Nguyễn Tất Thành', 'Tình nguyện cộng đồng', 'Thu gom rác thải nhựa dọc tuyến đường biển Nguyễn Tất Thành và tuyên truyền bảo vệ môi trường biển.', 'Bãi biển Nguyễn Tất Thành, Liên Chiểu, Đà Nẵng', 'Open', '2026-12-13 07:00:00', '2026-11-25 00:00:00', '2026-12-11 23:59:00', '2026-11-25 09:00:00', 40, 1),
+(4, 'Tiếp sức Mùa thi DUT 2026', 'Tiếp sức mùa thi', 'Hỗ trợ nước uống, hướng dẫn phòng thi và trông giữ đồ miễn phí cho thí sinh và phụ huynh.', 'Điểm thi ĐH Bách Khoa Đà Nẵng', 'Completed', '2026-11-15 06:00:00', '2026-11-01 00:00:00', '2026-11-13 23:59:00', '2026-11-01 08:00:00', 35, 1);
 
 INSERT INTO `registrations` (`RegistrationID`, `MemberID`, `ActivityID`, `RegisterDate`, `Status`, `IsAttended`, `AttendedAt`, `AttendedByUserID`) VALUES
 (1, 1, 1, '2026-11-26 10:00:00', 'Registered', 0, NULL, NULL),
 (2, 2, 1, '2026-11-26 11:30:00', 'Registered', 0, NULL, NULL),
-(3, 1, 3, '2026-11-05 09:15:00', 'Registered', 1, '2026-11-15 08:00:00', 1);
+(3, 3, 2, '2026-11-27 09:00:00', 'Registered', 0, NULL, NULL),
+(4, 1, 4, '2026-11-05 09:15:00', 'Registered', 1, '2026-11-15 07:30:00', 1);
 
 INSERT INTO `posts` (`PostID`, `Title`, `Content`, `category`, `status`, `createdDate`, `Summary`, `Tags`, `IsPinned`, `ViewCount`, `ReadTime`, `CreateBy`) VALUES
-(1, 'Phát động chiến dịch Đông Ấm Vùng Cao 2026', 'Hội Công tác Xã hội DUT chính thức phát động chiến dịch Đông Ấm Vùng Cao 2026.\n\nThời gian tiếp nhận quyên góp áo ấm, sách giáo khoa và đồ dùng học tập từ ngày 01/12 đến hết ngày 15/12 tại văn phòng Đoàn – Hội trường Đại học Bách Khoa Đà Nẵng.\n\nMọi sự đóng góp của thầy cô và các bạn sinh viên đều là nguồn động viên to lớn giúp các em nhỏ vùng cao có một mùa đông ấm áp hơn.', 'Tin hoạt động', 'Published', '2026-11-28 10:30:00', 'Chiến dịch quyên góp áo ấm và sách vở gửi tặng học sinh vùng cao Nam Giang.', 'dong-am,thien-nguyen,ctxhdut', 1, 42, 2, 1),
-(2, 'Tổng kết Ngày hội Hiến máu Nhân đạo đợt 1', 'Ngày 15/11 vừa qua, hơn 180 đơn vị máu đã được các bạn sinh viên Bách Khoa hiến tặng thành công.\n\nBan Tổ chức xin gửi lời cảm ơn chân thành đến toàn thể tình nguyện viên và các bạn sinh viên đã nhiệt tình hưởng ứng nghĩa cử cao đẹp này.', 'Gương sáng', 'Published', '2026-11-16 16:00:00', 'Hơn 180 đơn vị máu đã được tiếp nhận tại sảnh khu F ĐH Bách Khoa Đà Nẵng.', 'hien-mau,bach-khoa', 0, 27, 1, 1),
-(3, 'Kế hoạch tuyển cộng tác viên học kỳ II (Bản nháp)', 'Nội dung dự thảo kế hoạch tuyển cộng tác viên cho các ban Truyền thông, Phong trào và Hậu cần trong học kỳ tới.', 'Thông báo', 'Draft', '2026-11-29 20:00:00', 'Dự thảo kế hoạch tuyển cộng tác viên HK2.', 'tuyen-thanh-vien', 0, 0, 1, 1);
+(1, 'Phát động Chiến dịch Mùa Hè Xanh DUT 2026 tại Hòa Bắc', 'Đội Công tác Xã hội DUT chính thức phát động Chiến dịch Mùa Hè Xanh 2026.\n\nCác đội hình trọng điểm gồm: Đội hình Công trình Thanh niên, Đội hình Dạy học hè cho thiếu nhi và Đội hình Truyền thông.\n\nCác tình nguyện viên nhanh tay đăng ký tại mục Chiến dịch để giữ chỗ tham gia!', 'Mùa hè xanh', 'Published', '2026-11-28 10:30:00', 'Mở cổng đăng ký tình nguyện viên cho Chiến dịch Mùa Hè Xanh 2026 tại xã Hòa Bắc.', 'mua-he-xanh,tinh-nguyen,ctxhdut', 1, 56, 2, 1),
+(2, 'Kêu gọi tham gia Ngày hội Hiến máu Nhân đạo – Giọt hồng Bách Khoa', 'Mỗi giọt máu cho đi – Một cuộc đời ở lại.\n\nNgày hội Hiến máu Nhân đạo sẽ diễn ra tại sảnh Khu F Trường Đại học Bách Khoa Đà Nẵng. Kính mời quý thầy cô và các bạn sinh viên đăng ký tham gia.', 'Hiến máu nhân đạo', 'Published', '2026-11-27 14:00:00', 'Lan tỏa nghĩa cử cao đẹp tại Ngày hội Hiến máu Nhân đạo – Giọt hồng Bách Khoa.', 'hien-mau,giot-hong-bach-khoa', 0, 41, 1, 1),
+(3, 'Tổng kết Tiếp sức Mùa thi DUT 2026', 'Hơn 35 tình nguyện viên đã đồng hành cùng thí sinh trong suốt kỳ thi với hơn 1.200 chai nước và suất hỗ trợ miễn phí.', 'Tiếp sức mùa thi', 'Published', '2026-11-16 16:00:00', 'Ghi nhận tinh thần xung kích của đội hình Tiếp sức Mùa thi DUT 2026.', 'tiep-suc-mua-thi,bach-khoa', 0, 29, 1, 1),
+(4, 'Kế hoạch tuyển Tình nguyện viên đợt 2 (Bản nháp)', 'Nội dung dự thảo kế hoạch tuyển tình nguyện viên cho các ban Truyền thông, Phong trào và Hậu cần.', 'Thông báo', 'Draft', '2026-11-29 20:00:00', 'Dự thảo kế hoạch tuyển tình nguyện viên đợt 2.', 'tuyen-tinh-nguyen-vien', 0, 0, 1, 1);
 
 COMMIT;
 

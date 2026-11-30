@@ -293,6 +293,57 @@ public class RegistrationDAO {
         return list;
     }
 
+    public List<Registration> findByMemberId(int memberId) throws SQLException {
+        List<Registration> list = new ArrayList<>();
+        if (memberId <= 0) {
+            return list;
+        }
+
+        String sql = """
+                SELECT r.RegistrationID, r.MemberID, r.ActivityID, r.RegisterDate,
+                       r.Status, r.IsAttended, r.AttendedAt, r.AttendedByUserID,
+                       a.ActivityName, a.`time` AS ActivityTime, a.Location AS ActivityLocation
+                FROM registrations r
+                INNER JOIN activities a ON r.ActivityID = a.ActivityID
+                WHERE r.MemberID = ?
+                ORDER BY a.`time` DESC, r.RegisterDate DESC
+                """;
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, memberId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Registration reg = new Registration();
+                    reg.setRegistrationId(rs.getInt("RegistrationID"));
+                    reg.setMemberId(rs.getInt("MemberID"));
+                    reg.setActivityId(rs.getInt("ActivityID"));
+                    Timestamp regTs = rs.getTimestamp("RegisterDate");
+                    if (regTs != null) {
+                        reg.setRegisterDate(regTs.toLocalDateTime());
+                    }
+                    reg.setStatus(rs.getString("Status"));
+                    reg.setAttended(rs.getBoolean("IsAttended"));
+                    Timestamp attTs = rs.getTimestamp("AttendedAt");
+                    if (attTs != null) {
+                        reg.setAttendedAt(attTs.toLocalDateTime());
+                    }
+                    int attBy = rs.getInt("AttendedByUserID");
+                    if (!rs.wasNull()) {
+                        reg.setAttendedByUserId(Integer.valueOf(attBy));
+                    }
+                    reg.setActivityName(rs.getString("ActivityName"));
+                    Timestamp actTs = rs.getTimestamp("ActivityTime");
+                    if (actTs != null) {
+                        reg.setActivityTime(actTs.toLocalDateTime());
+                    }
+                    reg.setActivityLocation(rs.getString("ActivityLocation"));
+                    list.add(reg);
+                }
+            }
+        }
+        return list;
+    }
+
     public boolean updateAttendance(int registrationId, int activityId, boolean attended, int adminUserId)
             throws SQLException {
         String sql = """
@@ -316,6 +367,33 @@ public class RegistrationDAO {
             ps.setInt(5, activityId);
             ps.setString(6, Registration.STATUS_REGISTERED);
             return ps.executeUpdate() > 0;
+        }
+    }
+
+    public int updateAllAttendance(int activityId, boolean attended, int adminUserId) throws SQLException {
+        if (activityId <= 0) {
+            return 0;
+        }
+        String sql = """
+                UPDATE registrations
+                SET IsAttended = ?,
+                    AttendedAt = ?,
+                    AttendedByUserID = ?
+                WHERE ActivityID = ? AND Status = ?
+                """;
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBoolean(1, attended);
+            if (attended) {
+                ps.setTimestamp(2, new Timestamp(System.currentTimeMillis()));
+                ps.setInt(3, adminUserId);
+            } else {
+                ps.setNull(2, Types.TIMESTAMP);
+                ps.setNull(3, Types.INTEGER);
+            }
+            ps.setInt(4, activityId);
+            ps.setString(5, Registration.STATUS_REGISTERED);
+            return ps.executeUpdate();
         }
     }
 }
