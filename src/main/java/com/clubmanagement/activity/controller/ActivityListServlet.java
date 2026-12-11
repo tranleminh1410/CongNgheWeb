@@ -8,11 +8,11 @@ import java.util.Set;
 
 import com.clubmanagement.activity.bean.Activity;
 import com.clubmanagement.activity.bean.Registration;
-import com.clubmanagement.activity.dao.ActivityDAO;
-import com.clubmanagement.activity.dao.RegistrationDAO;
-import com.clubmanagement.activity.dao.RegistrationDAO.RegisterResult;
+import com.clubmanagement.activity.bo.ActivityBO;
+import com.clubmanagement.activity.bo.RegistrationBO;
 import com.clubmanagement.auth.bean.AccountStatus;
 import com.clubmanagement.auth.dao.UserDAO;
+import com.clubmanagement.common.bo.ActionResult;
 import com.clubmanagement.common.security.CsrfTokenUtil;
 import com.clubmanagement.common.session.SessionUser;
 
@@ -31,8 +31,8 @@ public class ActivityListServlet extends HttpServlet {
     private static final String FLASH_SUCCESS = "activityFlashSuccess";
     private static final String FLASH_ERROR = "activityFlashError";
 
-    private final ActivityDAO activityDAO = new ActivityDAO();
-    private final RegistrationDAO registrationDAO = new RegistrationDAO();
+    private final ActivityBO activityBO = new ActivityBO();
+    private final RegistrationBO registrationBO = new RegistrationBO();
     private final UserDAO userDAO = new UserDAO();
 
     @Override
@@ -69,19 +69,19 @@ public class ActivityListServlet extends HttpServlet {
         String idParam = trimParam(request.getParameter("id"));
 
         try {
-            List<Activity> activities = activityDAO.search(q, category, status);
+            List<Activity> activities = activityBO.search(q, category, status);
             Set<Integer> registeredIds = (memberId != null)
-                    ? registrationDAO.findActiveRegisteredActivityIdsByMember(memberId)
+                    ? registrationBO.findActiveRegisteredActivityIdsByMember(memberId)
                     : Collections.emptySet();
 
             if (!idParam.isEmpty()) {
                 try {
                     int detailId = Integer.parseInt(idParam);
-                    Activity detailActivity = activityDAO.findById(detailId);
+                    Activity detailActivity = activityBO.findById(detailId);
                     if (detailActivity != null) {
                         request.setAttribute("detailActivity", detailActivity);
                         if (memberId != null) {
-                            Registration myReg = registrationDAO.findByMemberAndActivity(memberId, detailId);
+                            Registration myReg = registrationBO.findByMemberAndActivity(memberId, detailId);
                             request.setAttribute("detailRegistration", myReg);
                         }
                     }
@@ -155,47 +155,15 @@ public class ActivityListServlet extends HttpServlet {
         }
 
         try {
-            Activity activity = activityDAO.findById(activityId);
-            if (activity == null) {
-                session.setAttribute(FLASH_ERROR, "Hoạt động không tồn tại.");
-                response.sendRedirect(request.getContextPath() + "/activities");
-                return;
-            }
-
+            ActionResult result;
             if ("register".equals(action)) {
-                RegisterResult result = registrationDAO.registerWithValidation(memberId, activityId);
-                switch (result) {
-                    case SUCCESS -> session.setAttribute(FLASH_SUCCESS,
-                            "Đăng ký tham gia hoạt động \"" + activity.getActivityName() + "\" thành công!");
-                    case NOT_FOUND -> session.setAttribute(FLASH_ERROR, "Hoạt động không tồn tại.");
-                    case NOT_OPEN -> session.setAttribute(FLASH_ERROR, "Hoạt động này hiện không mở đăng ký.");
-                    case NOT_STARTED -> session.setAttribute(FLASH_ERROR, "Chưa đến thời gian mở đăng ký cho hoạt động này.");
-                    case DEADLINE_PASSED -> session.setAttribute(FLASH_ERROR, "Đã quá hạn đăng ký tham gia hoạt động này.");
-                    case ALREADY_REGISTERED -> session.setAttribute(FLASH_ERROR, "Bạn đã đăng ký hoạt động này rồi.");
-                    case FULL -> session.setAttribute(FLASH_ERROR, "Hoạt động đã đủ số lượng thành viên tối đa.");
-                }
+                result = registrationBO.register(memberId, activityId);
             } else if ("cancel".equals(action)) {
-                if (!Activity.STATUS_OPEN.equalsIgnoreCase(activity.getStatus())) {
-                    session.setAttribute(FLASH_ERROR, "Hoạt động không còn mở nên không thể hủy đăng ký.");
-                } else if (activity.isDeadlinePassed()) {
-                    session.setAttribute(FLASH_ERROR, "Đã quá hạn đăng ký nên không thể hủy.");
-                } else {
-                    Registration reg = registrationDAO.findByMemberAndActivity(memberId, activityId);
-                    if (reg == null || !Registration.STATUS_REGISTERED.equalsIgnoreCase(reg.getStatus())) {
-                        session.setAttribute(FLASH_ERROR, "Bạn chưa đăng ký hoạt động này.");
-                    } else if (reg.isAttended()) {
-                        session.setAttribute(FLASH_ERROR,
-                                "Bạn đã được điểm danh tham gia hoạt động này nên không thể hủy đăng ký.");
-                    } else if (registrationDAO.cancelRegistration(memberId, activityId)) {
-                        session.setAttribute(FLASH_SUCCESS,
-                                "Đã hủy đăng ký hoạt động \"" + activity.getActivityName() + "\".");
-                    } else {
-                        session.setAttribute(FLASH_ERROR, "Không thể hủy đăng ký hoạt động này.");
-                    }
-                }
+                result = registrationBO.cancel(memberId, activityId);
             } else {
-                session.setAttribute(FLASH_ERROR, "Thao tác không hợp lệ.");
+                result = ActionResult.fail("Thao tác không hợp lệ.");
             }
+            session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
         } catch (SQLException e) {
             throw new ServletException("Loi khi xu ly dang ky hoat dong", e);
         }

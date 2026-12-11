@@ -5,7 +5,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import com.clubmanagement.activity.bean.Activity;
-import com.clubmanagement.activity.dao.ActivityDAO;
+import com.clubmanagement.activity.bo.ActivityBO;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -18,14 +18,14 @@ public class HomeServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    private final ActivityDAO activityDAO = new ActivityDAO();
+    private final ActivityBO activityBO = new ActivityBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
         try {
-            List<Activity> featuredActivities = activityDAO.findFeaturedOpen(3);
+            List<Activity> featuredActivities = activityBO.findFeaturedOpen(3);
             request.setAttribute("featuredActivities", featuredActivities);
             request.getRequestDispatcher("/index.jsp").forward(request, response);
         } catch (SQLException e) {

@@ -2,15 +2,11 @@ package com.clubmanagement.application.controller;
 
 import java.io.IOException;
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
-import java.util.regex.Pattern;
 
 import com.clubmanagement.application.bean.MemberApplication;
-import com.clubmanagement.application.dao.MemberApplicationDAO;
-import com.clubmanagement.auth.dao.UserDAO;
+import com.clubmanagement.application.bo.ApplicationBO;
+import com.clubmanagement.application.bo.ApplicationBO.SubmitOutcome;
 import com.clubmanagement.common.security.CsrfTokenUtil;
-import com.clubmanagement.member.dao.MemberDAO;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -26,12 +22,7 @@ public class ApplyServlet extends HttpServlet {
 
     private static final String FLASH_SUBMITTED_APP = "applySubmittedApp";
 
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
-
-    private final MemberApplicationDAO applicationDAO = new MemberApplicationDAO();
-    private final UserDAO userDAO = new UserDAO();
-    private final MemberDAO memberDAO = new MemberDAO();
+    private final ApplicationBO applicationBO = new ApplicationBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -84,94 +75,24 @@ public class ApplyServlet extends HttpServlet {
         request.setAttribute("note", note);
         request.setAttribute("csrfToken", CsrfTokenUtil.getOrCreateToken(session));
 
-        String validationError = validateInput(studentCode, fullName, faculty, birthDateRaw, contactEmail, phone);
-        if (validationError != null) {
-            request.setAttribute("error", validationError);
-            request.getRequestDispatcher("/WEB-INF/views/application/apply.jsp")
-                    .forward(request, response);
-            return;
-        }
-
-        LocalDate birthDate = LocalDate.parse(birthDateRaw);
-
         try {
-            if (userDAO.existsByEmail(contactEmail)) {
-                request.setAttribute("error", "Email này đã được đăng ký tài khoản trong hệ thống.");
+            SubmitOutcome outcome = applicationBO.submitApplication(
+                    studentCode, fullName, className, faculty,
+                    birthDateRaw, contactEmail, phone, note);
+
+            if (!outcome.success()) {
+                request.setAttribute("error", outcome.errorMessage());
                 request.getRequestDispatcher("/WEB-INF/views/application/apply.jsp")
                         .forward(request, response);
                 return;
             }
 
-            if (memberDAO.existsByStudentCode(studentCode)) {
-                request.setAttribute("error", "MSSV này đã là thành viên trong hệ thống.");
-                request.getRequestDispatcher("/WEB-INF/views/application/apply.jsp")
-                        .forward(request, response);
-                return;
-            }
-
-            if (applicationDAO.existsPendingByStudentCodeOrEmail(studentCode, contactEmail)) {
-                request.setAttribute("error",
-                        "MSSV hoặc Email này đã có một hồ sơ đang chờ duyệt. Vui lòng đợi Ban Chủ Nhiệm xét duyệt.");
-                request.getRequestDispatcher("/WEB-INF/views/application/apply.jsp")
-                        .forward(request, response);
-                return;
-            }
-
-            MemberApplication app = new MemberApplication();
-            app.setStudentCode(studentCode);
-            app.setFullName(fullName);
-            app.setClassName(className);
-            app.setFaculty(faculty);
-            app.setBirthDate(birthDate);
-            app.setContactEmail(contactEmail);
-            app.setPhone(phone);
-            app.setNote(note);
-
-            applicationDAO.insert(app);
-
-            session.setAttribute(FLASH_SUBMITTED_APP, app);
+            session.setAttribute(FLASH_SUBMITTED_APP, outcome.application());
             response.sendRedirect(request.getContextPath() + "/apply?submitted=1");
 
         } catch (SQLException e) {
             throw new ServletException("Loi khi luu ho so dang ky thanh vien", e);
         }
-    }
-
-    private String validateInput(
-            String studentCode,
-            String fullName,
-            String faculty,
-            String birthDateRaw,
-            String contactEmail,
-            String phone) {
-
-        if (studentCode.isEmpty() || studentCode.length() > 30) {
-            return "Vui lòng nhập MSSV hợp lệ (tối đa 30 ký tự).";
-        }
-        if (fullName.isEmpty() || fullName.length() > 100) {
-            return "Vui lòng nhập họ và tên (tối đa 100 ký tự).";
-        }
-        if (faculty.isEmpty() || faculty.length() > 100) {
-            return "Vui lòng chọn Khoa.";
-        }
-        if (birthDateRaw.isEmpty()) {
-            return "Vui lòng chọn ngày sinh.";
-        }
-        try {
-            LocalDate dob = LocalDate.parse(birthDateRaw);
-            if (!dob.isBefore(LocalDate.now())) {
-                return "Ngày sinh phải nhỏ hơn ngày hiện tại.";
-            }
-        } catch (DateTimeParseException e) {
-            return "Ngày sinh không đúng định dạng.";
-        }
-        if (contactEmail.isEmpty() || contactEmail.length() > 200 || !EMAIL_PATTERN.matcher(contactEmail).matches()) {
-            return "Vui lòng nhập địa chỉ Email liên hệ hợp lệ.";
-        }
-        if (!phone.isEmpty() && phone.length() > 15) {
-            return "Số điện thoại tối đa 15 ký tự.";
-        }
-        return null;
     }
 
     private static String trimParam(String value) {

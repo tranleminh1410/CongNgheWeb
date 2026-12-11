@@ -5,7 +5,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import com.clubmanagement.member.bean.Member;
-import com.clubmanagement.member.dao.MemberDAO;
+import com.clubmanagement.member.bo.MemberBO;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -18,7 +18,7 @@ public class MemberListServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    private final MemberDAO memberDAO = new MemberDAO();
+    private final MemberBO memberBO = new MemberBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -30,8 +30,8 @@ public class MemberListServlet extends HttpServlet {
         faculty = (faculty != null) ? faculty.trim() : "";
 
         try {
-            List<Member> members = memberDAO.search(q, faculty, Member.STATUS_ACTIVE);
-            List<String> faculties = memberDAO.findDistinctFaculties();
+            List<Member> members = memberBO.search(q, faculty, Member.STATUS_ACTIVE);
+            List<String> faculties = memberBO.findDistinctFaculties();
 
             request.setAttribute("members", members);
             request.setAttribute("faculties", faculties);

@@ -5,7 +5,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import com.clubmanagement.post.bean.Post;
-import com.clubmanagement.post.dao.PostDAO;
+import com.clubmanagement.post.bo.PostBO;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -18,7 +18,7 @@ public class PostListServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    private final PostDAO postDAO = new PostDAO();
+    private final PostBO postBO = new PostBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -32,18 +32,16 @@ public class PostListServlet extends HttpServlet {
             if (!idParam.isEmpty()) {
                 try {
                     int postId = Integer.parseInt(idParam);
-                    Post detailPost = postDAO.findById(postId);
-                    if (detailPost != null && Post.STATUS_PUBLISHED.equalsIgnoreCase(detailPost.getStatus())) {
-                        postDAO.incrementViewCount(postId);
-                        detailPost.setViewCount(detailPost.getViewCount() + 1);
+                    Post detailPost = postBO.findPublishedDetailAndIncrementView(postId);
+                    if (detailPost != null) {
                         request.setAttribute("detailPost", detailPost);
                     }
                 } catch (NumberFormatException ignored) {
                 }
             }
 
-            List<Post> posts = postDAO.search(q, category, Post.STATUS_PUBLISHED);
-            List<String> categories = postDAO.findDistinctCategories(true);
+            List<Post> posts = postBO.search(q, category, Post.STATUS_PUBLISHED);
+            List<String> categories = postBO.findDistinctCategories(true);
 
             request.setAttribute("posts", posts);
             request.setAttribute("categories", categories);

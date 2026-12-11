@@ -4,12 +4,11 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import com.clubmanagement.application.bean.MemberApplication;
-import com.clubmanagement.application.dao.MemberApplicationDAO;
-import com.clubmanagement.common.security.PasswordUtil;
+import com.clubmanagement.application.bo.ApplicationBO;
+import com.clubmanagement.common.bo.ActionResult;
 import com.clubmanagement.common.session.SessionUser;
 
 import jakarta.servlet.ServletException;
@@ -24,11 +23,10 @@ public class AdminApplicationServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    private static final DateTimeFormatter DEFAULT_PWD_FORMATTER = DateTimeFormatter.ofPattern("ddMMyyyy");
     private static final String FLASH_SUCCESS = "appFlashSuccess";
     private static final String FLASH_ERROR = "appFlashError";
 
-    private final MemberApplicationDAO applicationDAO = new MemberApplicationDAO();
+    private final ApplicationBO applicationBO = new ApplicationBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -54,8 +52,8 @@ public class AdminApplicationServlet extends HttpServlet {
         }
 
         try {
-            List<MemberApplication> applications = applicationDAO.findByStatus(status);
-            int pendingCount = applicationDAO.countByStatus(MemberApplication.STATUS_PENDING);
+            List<MemberApplication> applications = applicationBO.findByStatus(status);
+            int pendingCount = applicationBO.countPending();
 
             request.setAttribute("applications", applications);
             request.setAttribute("currentStatus", status);
@@ -104,40 +102,15 @@ public class AdminApplicationServlet extends HttpServlet {
         String reviewNote = request.getParameter("reviewNote");
 
         try {
+            ActionResult result;
             if ("approve".equals(action)) {
-                MemberApplication app = applicationDAO.findById(applicationId);
-                if (app == null) {
-                    session.setAttribute(FLASH_ERROR, "Không tìm thấy hồ sơ #" + applicationId + ".");
-                } else if (app.getBirthDate() == null) {
-                    session.setAttribute(FLASH_ERROR, "Hồ sơ thiếu ngày sinh nên không thể tạo mật khẩu mặc định.");
-                } else {
-                    String defaultPassword = app.getBirthDate().format(DEFAULT_PWD_FORMATTER);
-                    String hashedPassword = PasswordUtil.hashPassword(defaultPassword);
-
-                    applicationDAO.approveInTransaction(
-                            applicationId,
-                            adminUserId,
-                            reviewNote,
-                            hashedPassword);
-
-                    session.setAttribute(FLASH_SUCCESS,
-                            "Đã duyệt hồ sơ của " + app.getFullName() + " (" + app.getStudentCode()
-                                    + "). Tài khoản Member đã được tạo với mật khẩu mặc định là ngày sinh ("
-                                    + defaultPassword + ").");
-                }
+                result = applicationBO.approve(applicationId, adminUserId, reviewNote);
             } else if ("reject".equals(action)) {
-                boolean rejected = applicationDAO.reject(applicationId, adminUserId, reviewNote);
-                if (rejected) {
-                    session.setAttribute(FLASH_SUCCESS, "Đã từ chối hồ sơ #" + applicationId + ".");
-                } else {
-                    session.setAttribute(FLASH_ERROR,
-                            "Không thể từ chối hồ sơ #" + applicationId + " (có thể hồ sơ đã được xử lý trước đó).");
-                }
+                result = applicationBO.reject(applicationId, adminUserId, reviewNote);
             } else {
-                session.setAttribute(FLASH_ERROR, "Thao tác không hợp lệ.");
+                result = ActionResult.fail("Thao tác không hợp lệ.");
             }
-        } catch (IllegalStateException e) {
-            session.setAttribute(FLASH_ERROR, "Không thể duyệt hồ sơ: " + e.getMessage());
+            session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
         } catch (SQLException e) {
             throw new ServletException("Loi khi xu ly duyet/tu choi ho so", e);
         }
