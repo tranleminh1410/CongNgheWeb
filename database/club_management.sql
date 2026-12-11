@@ -186,7 +186,7 @@ INSERT INTO `roles` (`RoleID`, `RoleName`, `Description`) VALUES
 (2, 'Member', 'Thành viên câu lạc bộ');
 
 INSERT INTO `users` (`UserID`, `RoleID`, `Email`, `PasswordHash`, `Phone`, `IsActive`, `CreatedAt`) VALUES
-(1, 1, 'tranleminh1410@gmail.com', '$2a$12$IYJkCJ6tGEpGHwQujA4mKeEmzitL6e6sgzvlARvx101h3zeX3Ot1i', NULL, 1, '2026-11-21 09:12:39'),
+(1, 1, 'tranleminh1410@gmail.com', '$2a$12$91DfOECTgw1d6LbvPLIj/.wM9u1sVSqRE01rvHYmsWTBHz7dHaifa', NULL, 1, '2026-11-21 09:12:39'),
 (2, 2, 'nguyenvanan.dut@gmail.com', '$2a$12$91DfOECTgw1d6LbvPLIj/.wM9u1sVSqRE01rvHYmsWTBHz7dHaifa', '0905123456', 1, '2026-11-22 08:30:00'),
 (3, 2, 'tranthibinh.dut@gmail.com', '$2a$12$91DfOECTgw1d6LbvPLIj/.wM9u1sVSqRE01rvHYmsWTBHz7dHaifa', '0905234567', 1, '2026-11-22 09:00:00'),
 (4, 2, 'phamminhcuong.dut@gmail.com', '$2a$12$91DfOECTgw1d6LbvPLIj/.wM9u1sVSqRE01rvHYmsWTBHz7dHaifa', '0905345678', 1, '2026-11-23 10:15:00'),
