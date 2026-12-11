@@ -11,12 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.clubmanagement.application.bean.MemberApplication;
-import com.clubmanagement.auth.bean.Role;
-import com.clubmanagement.auth.bean.User;
-import com.clubmanagement.auth.dao.UserDAO;
 import com.clubmanagement.common.db.DBConnection;
-import com.clubmanagement.member.bean.Member;
-import com.clubmanagement.member.dao.MemberDAO;
 
 public class MemberApplicationDAO {
 
@@ -30,12 +25,6 @@ public class MemberApplicationDAO {
             LEFT JOIN users u ON a.ReviewedByUserID = u.UserID
             """;
 
-    private final UserDAO userDAO = new UserDAO();
-    private final MemberDAO memberDAO = new MemberDAO();
-
-    /**
-     * Luu ho so dang ky thanh vien moi voi trang thai Pending.
-     */
     public int insert(MemberApplication app) throws SQLException {
         String sql = """
                 INSERT INTO memberapplications (
@@ -81,6 +70,19 @@ public class MemberApplicationDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
+            ps.setInt(1, applicationId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapRow(rs);
+                }
+            }
+        }
+        return null;
+    }
+
+    public MemberApplication findByIdForUpdate(Connection conn, int applicationId) throws SQLException {
+        String sql = BASE_SELECT + " WHERE a.MemberApplicationID = ? FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, applicationId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -159,106 +161,21 @@ public class MemberApplicationDAO {
         }
     }
 
-    /**
-     * Duyet ho so trong 1 JDBC Transaction:
-     * 1. Khoa dong & kiem tra ho so van dang Pending va MSSV/Email chua ton tai tai khoan.
-     * 2. Goi UserDAO.insert(conn, ...) tao tai khoan voi RoleID = 2 (Member).
-     * 3. Goi MemberDAO.insert(conn, ...) tao ho so thanh vien tu don dang ky.
-     * 4. Cap nhat trang thai memberapplications thanh Approved.
-     * 5. Commit (rollback neu co loi) va khoi phuc autoCommit truoc khi tra ve HikariCP pool.
-     */
-    public int approveInTransaction(
-            int applicationId,
-            int reviewerUserId,
-            String reviewNote,
-            String hashedDefaultPassword) throws SQLException {
-
-        String lockSql = BASE_SELECT + " WHERE a.MemberApplicationID = ? FOR UPDATE";
-        String updateAppSql = """
+    public boolean approve(Connection conn, int applicationId, int reviewerUserId, String reviewNote)
+            throws SQLException {
+        String sql = """
                 UPDATE memberapplications
                 SET Status = ?, ReviewedAt = NOW(), ReviewedByUserID = ?, ReviewNote = ?
                 WHERE MemberApplicationID = ? AND Status = ?
                 """;
 
-        try (Connection conn = DBConnection.getConnection()) {
-            boolean originalAutoCommit = conn.getAutoCommit();
-            conn.setAutoCommit(false);
-
-            try {
-                MemberApplication app = null;
-                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
-                    ps.setInt(1, applicationId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            app = mapRow(rs);
-                        }
-                    }
-                }
-
-                if (app == null) {
-                    throw new IllegalStateException("Ho so khong ton tai");
-                }
-                if (!MemberApplication.STATUS_PENDING.equals(app.getStatus())) {
-                    throw new IllegalStateException("Ho so khong con o trang thai cho duyet");
-                }
-                if (userDAO.existsByEmail(conn, app.getContactEmail())) {
-                    throw new IllegalStateException("Email cua ho so da ton tai tai khoan");
-                }
-                if (memberDAO.existsByStudentCode(conn, app.getStudentCode())) {
-                    throw new IllegalStateException("MSSV cua ho so da ton tai thanh vien");
-                }
-
-                // 2. Tao User bang UserDAO.insert(conn, ...)
-                User newUser = new User();
-                newUser.setRoleId(Role.MEMBER_ROLE_ID);
-                newUser.setEmail(app.getContactEmail().trim());
-                newUser.setPasswordHash(hashedDefaultPassword);
-                newUser.setPhone(trimToNull(app.getPhone()));
-                newUser.setActive(true);
-                int newUserId = userDAO.insert(conn, newUser);
-
-                // 3. Tao Member bang MemberDAO.insert(conn, ...)
-                Member newMember = new Member();
-                newMember.setUserId(newUserId);
-                newMember.setStudentCode(app.getStudentCode().trim());
-                newMember.setFullName(app.getFullName().trim());
-                newMember.setClassName(trimToNull(app.getClassName()));
-                newMember.setFaculty(trimToNull(app.getFaculty()));
-                newMember.setPosition("Thành viên");
-                newMember.setStatus(Member.STATUS_ACTIVE);
-                newMember.setBirthDate(app.getBirthDate());
-                newMember.setContactEmail(app.getContactEmail().trim());
-                int newMemberId = memberDAO.insert(conn, newMember);
-
-                // 4. Cap nhat trang thai ho so
-                try (PreparedStatement ps = conn.prepareStatement(updateAppSql)) {
-                    ps.setString(1, MemberApplication.STATUS_APPROVED);
-                    ps.setInt(2, reviewerUserId);
-                    ps.setString(3, trimToNull(reviewNote));
-                    ps.setInt(4, applicationId);
-                    ps.setString(5, MemberApplication.STATUS_PENDING);
-
-                    if (ps.executeUpdate() == 0) {
-                        throw new IllegalStateException("Khong the cap nhat trang thai ho so");
-                    }
-                }
-
-                conn.commit();
-                return newMemberId;
-            } catch (SQLException | RuntimeException e) {
-                try {
-                    conn.rollback();
-                } catch (SQLException rollbackEx) {
-                    e.addSuppressed(rollbackEx);
-                }
-                throw e;
-            } finally {
-                try {
-                    conn.setAutoCommit(originalAutoCommit);
-                } catch (SQLException ignored) {
-                    // Khong che lap ngoai le chinh
-                }
-            }
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, MemberApplication.STATUS_APPROVED);
+            ps.setInt(2, reviewerUserId);
+            ps.setString(3, trimToNull(reviewNote));
+            ps.setInt(4, applicationId);
+            ps.setString(5, MemberApplication.STATUS_PENDING);
+            return ps.executeUpdate() > 0;
         }
     }
 

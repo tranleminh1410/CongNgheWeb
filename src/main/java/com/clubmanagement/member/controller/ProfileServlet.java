@@ -7,9 +7,10 @@ import java.util.List;
 
 import com.clubmanagement.activity.bean.Registration;
 import com.clubmanagement.activity.bo.RegistrationBO;
-import com.clubmanagement.activity.bo.RegistrationBO.VolunteerHistorySummary;
+import com.clubmanagement.activity.bo.RegistrationBO.ActivityStats;
 import com.clubmanagement.auth.bean.User;
-import com.clubmanagement.common.bo.ActionResult;
+import com.clubmanagement.auth.bo.AuthBO;
+import com.clubmanagement.common.bo.BoResult;
 import com.clubmanagement.common.session.SessionUser;
 import com.clubmanagement.member.bean.Member;
 import com.clubmanagement.member.bo.MemberBO;
@@ -29,6 +30,7 @@ public class ProfileServlet extends HttpServlet {
     private static final String FLASH_SUCCESS = "profileFlashSuccess";
     private static final String FLASH_ERROR = "profileFlashError";
 
+    private final AuthBO authBO = new AuthBO();
     private final MemberBO memberBO = new MemberBO();
     private final RegistrationBO registrationBO = new RegistrationBO();
 
@@ -60,7 +62,7 @@ public class ProfileServlet extends HttpServlet {
         }
 
         try {
-            User user = memberBO.findUserById(userId);
+            User user = authBO.findById(userId);
             Member member = memberBO.findByUserId(userId);
             if ("history".equals(activeTab) && member == null) {
                 activeTab = "edit";
@@ -70,10 +72,10 @@ public class ProfileServlet extends HttpServlet {
             long attendedCount = 0;
             long activeRegisteredCount = 0;
             if (member != null) {
-                VolunteerHistorySummary summary = registrationBO.getVolunteerHistorySummary(member.getMemberId());
-                volunteerHistory = summary.history();
-                attendedCount = summary.attendedCount();
-                activeRegisteredCount = summary.activeRegisteredCount();
+                volunteerHistory = registrationBO.findByMemberId(member.getMemberId());
+                ActivityStats stats = registrationBO.statsOf(volunteerHistory);
+                attendedCount = stats.getAttendedCount();
+                activeRegisteredCount = stats.getActiveRegCount();
             }
 
             request.setAttribute("accountUser", user);
@@ -107,7 +109,7 @@ public class ProfileServlet extends HttpServlet {
         String redirectTab = "edit";
 
         try {
-            User user = memberBO.findUserById(userId);
+            User user = authBO.findById(userId);
             if (user == null) {
                 session.invalidate();
                 response.sendRedirect(request.getContextPath() + "/login");
@@ -116,35 +118,21 @@ public class ProfileServlet extends HttpServlet {
 
             if ("updateProfile".equals(action)) {
                 redirectTab = "edit";
-                String fullName = trimParam(request.getParameter("fullName"));
-                ActionResult result = memberBO.updateOwnProfile(
-                        user,
-                        request.getParameter("currentPassword"),
-                        trimParam(request.getParameter("phone")),
-                        fullName,
-                        trimParam(request.getParameter("className")),
-                        trimParam(request.getParameter("faculty")),
-                        trimParam(request.getParameter("contactEmail")),
-                        trimParam(request.getParameter("birthDate")));
+                MemberBO.Form form = buildForm(request);
+                BoResult result = memberBO.updateProfile(userId, form);
+                session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
 
-                if (result.success() && !fullName.isEmpty()
-                        && session.getAttribute(SessionUser.ATTR_MEMBER_ID) != null) {
-                    String role = (String) session.getAttribute(SessionUser.ATTR_ROLE);
-                    Integer memberId = (Integer) session.getAttribute(SessionUser.ATTR_MEMBER_ID);
-                    String avatarUrl = (String) session.getAttribute(SessionUser.ATTR_AVATAR_URL);
-                    SessionUser refreshed = new SessionUser(
-                            user.getUserId(), user.getEmail(), role, memberId, fullName, avatarUrl);
-                    refreshed.bindToSession(session);
+                if (result.isSuccess() && memberBO.findByUserId(userId) != null) {
+                    refreshSession(session, user, form);
                 }
-                session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
             } else if ("changePassword".equals(action)) {
                 redirectTab = "password";
-                ActionResult result = memberBO.changeOwnPassword(
-                        user,
+                BoResult result = authBO.changePassword(
+                        userId,
                         request.getParameter("oldPassword"),
                         request.getParameter("newPassword"),
                         request.getParameter("confirmPassword"));
-                session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
+                session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
             } else {
                 session.setAttribute(FLASH_ERROR, "Thao tác không hợp lệ.");
             }
@@ -153,6 +141,32 @@ public class ProfileServlet extends HttpServlet {
         }
 
         response.sendRedirect(request.getContextPath() + "/profile?tab=" + redirectTab);
+    }
+
+    private MemberBO.Form buildForm(HttpServletRequest request) {
+        MemberBO.Form form = new MemberBO.Form();
+        form.setCurrentPassword(request.getParameter("currentPassword"));
+        form.setFullName(request.getParameter("fullName"));
+        form.setClassName(request.getParameter("className"));
+        form.setFaculty(request.getParameter("faculty"));
+        form.setContactEmail(request.getParameter("contactEmail"));
+        form.setBirthDateRaw(request.getParameter("birthDate"));
+        form.setPhone(request.getParameter("phone"));
+        return form;
+    }
+
+    private void refreshSession(HttpSession session, User user, MemberBO.Form form) {
+        String role = (String) session.getAttribute(SessionUser.ATTR_ROLE);
+        Integer memberId = (Integer) session.getAttribute(SessionUser.ATTR_MEMBER_ID);
+        String avatarUrl = (String) session.getAttribute(SessionUser.ATTR_AVATAR_URL);
+        SessionUser refreshed = new SessionUser(
+                user.getUserId(),
+                user.getEmail(),
+                role,
+                memberId,
+                trimParam(form.getFullName()),
+                avatarUrl);
+        refreshed.bindToSession(session);
     }
 
     private static String trimParam(String value) {

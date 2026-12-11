@@ -1,16 +1,13 @@
 package com.clubmanagement.auth.controller;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.sql.SQLException;
 
 import com.clubmanagement.auth.bean.User;
-import com.clubmanagement.auth.dao.UserDAO;
+import com.clubmanagement.auth.bo.AuthBO;
+import com.clubmanagement.common.bo.BoResult;
 import com.clubmanagement.common.mail.MailUtil;
 import com.clubmanagement.common.security.CsrfTokenUtil;
-import com.clubmanagement.common.security.PasswordUtil;
 
 import jakarta.mail.MessagingException;
 import jakarta.servlet.ServletException;
@@ -25,7 +22,7 @@ public class ForgotPasswordServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    private static final long OTP_TTL_MILLIS = 5 * 60 * 1000L; // 5 phut
+    private static final long OTP_TTL_MILLIS = 5 * 60 * 1000L;
     private static final int MAX_OTP_ATTEMPTS = 5;
 
     private static final String KEY_USER_ID = "fp_userId";
@@ -35,9 +32,7 @@ public class ForgotPasswordServlet extends HttpServlet {
     private static final String KEY_OTP_ATTEMPTS = "fp_otpAttempts";
     private static final String KEY_OTP_VERIFIED = "fp_otpVerified";
 
-    private static final SecureRandom RANDOM = new SecureRandom();
-
-    private final UserDAO userDAO = new UserDAO();
+    private final AuthBO authBO = new AuthBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -90,37 +85,20 @@ public class ForgotPasswordServlet extends HttpServlet {
             throws ServletException, IOException {
 
         String email = request.getParameter("email");
-        email = (email != null) ? email.trim() : "";
-
-        if (email.isEmpty()) {
-            request.setAttribute("error", "Vui lòng nhập email đã đăng ký.");
-            prepareViewAttributes(request, session, "email");
-            request.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp")
-                    .forward(request, response);
-            return;
-        }
 
         try {
-            User user = userDAO.findByEmail(email);
-            if (user == null) {
-                request.setAttribute("inputEmail", email);
-                request.setAttribute("error", "Email không tồn tại trong hệ thống.");
+            AuthBO.ResetLookup lookup = authBO.findForPasswordReset(email);
+            if (lookup.getUser() == null) {
+                request.setAttribute("inputEmail", email != null ? email.trim() : "");
+                request.setAttribute("error", lookup.getError());
                 prepareViewAttributes(request, session, "email");
                 request.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp")
                         .forward(request, response);
                 return;
             }
 
-            if (!user.isActive()) {
-                request.setAttribute("inputEmail", email);
-                request.setAttribute("error", "Tài khoản này đang bị vô hiệu hóa, không thể đặt lại mật khẩu.");
-                prepareViewAttributes(request, session, "email");
-                request.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp")
-                        .forward(request, response);
-                return;
-            }
-
-            String otp = generateOtp();
+            User user = lookup.getUser();
+            String otp = authBO.generateOtp();
             MailUtil.sendPasswordResetOtp(user.getEmail(), otp);
 
             session.setAttribute(KEY_USER_ID, Integer.valueOf(user.getUserId()));
@@ -138,7 +116,7 @@ public class ForgotPasswordServlet extends HttpServlet {
         } catch (SQLException e) {
             throw new ServletException("Loi truy van tai khoan khi quen mat khau", e);
         } catch (MessagingException | IllegalStateException e) {
-            request.setAttribute("inputEmail", email);
+            request.setAttribute("inputEmail", email != null ? email.trim() : "");
             request.setAttribute("error", "Không thể gửi email OTP: " + e.getMessage());
             prepareViewAttributes(request, session, "email");
             request.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp")
@@ -162,7 +140,7 @@ public class ForgotPasswordServlet extends HttpServlet {
         }
 
         try {
-            String otp = generateOtp();
+            String otp = authBO.generateOtp();
             MailUtil.sendPasswordResetOtp(email, otp);
 
             session.setAttribute(KEY_OTP_CODE, otp);
@@ -220,12 +198,7 @@ public class ForgotPasswordServlet extends HttpServlet {
             return;
         }
 
-        String submittedOtp = request.getParameter("otp");
-        submittedOtp = (submittedOtp != null) ? submittedOtp.trim() : "";
-
-        boolean matched = submittedOtp.length() == 6 && MessageDigest.isEqual(
-                expectedOtp.getBytes(StandardCharsets.UTF_8),
-                submittedOtp.getBytes(StandardCharsets.UTF_8));
+        boolean matched = authBO.verifyOtp(expectedOtp, request.getParameter("otp"));
 
         if (!matched) {
             int nextAttempts = currentAttempts + 1;
@@ -245,7 +218,6 @@ public class ForgotPasswordServlet extends HttpServlet {
             return;
         }
 
-        // Xac thuc thanh cong -> xoa OTP dung 1 lan, cho phep sang buoc dat lai mat khau
         session.removeAttribute(KEY_OTP_CODE);
         session.removeAttribute(KEY_OTP_EXPIRES_AT);
         session.setAttribute(KEY_OTP_VERIFIED, Boolean.TRUE);
@@ -270,39 +242,21 @@ public class ForgotPasswordServlet extends HttpServlet {
             return;
         }
 
-        String newPassword = request.getParameter("newPassword");
-        String confirmPassword = request.getParameter("confirmPassword");
-
-        if (newPassword == null || newPassword.length() < 6) {
-            request.setAttribute("error", "Mật khẩu mới phải có ít nhất 6 ký tự.");
-            prepareViewAttributes(request, session, "reset");
-            request.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp")
-                    .forward(request, response);
-            return;
-        }
-
-        if (!newPassword.equals(confirmPassword)) {
-            request.setAttribute("error", "Xác nhận mật khẩu mới không khớp.");
-            prepareViewAttributes(request, session, "reset");
-            request.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp")
-                    .forward(request, response);
-            return;
-        }
-
         try {
-            String hashed = PasswordUtil.hashPassword(newPassword);
-            boolean updated = userDAO.updatePasswordHash(userId, hashed);
+            BoResult result = authBO.resetPassword(
+                    userId.intValue(),
+                    request.getParameter("newPassword"),
+                    request.getParameter("confirmPassword"));
 
-            clearResetSession(session);
-
-            if (!updated) {
-                request.setAttribute("error", "Không thể cập nhật mật khẩu. Vui lòng thử lại.");
-                prepareViewAttributes(request, session, "email");
+            if (!result.isSuccess()) {
+                request.setAttribute("error", result.getMessage());
+                prepareViewAttributes(request, session, "reset");
                 request.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp")
                         .forward(request, response);
                 return;
             }
 
+            clearResetSession(session);
             response.sendRedirect(request.getContextPath() + "/login?reset=1");
 
         } catch (SQLException e) {
@@ -341,9 +295,5 @@ public class ForgotPasswordServlet extends HttpServlet {
         session.removeAttribute(KEY_OTP_EXPIRES_AT);
         session.removeAttribute(KEY_OTP_ATTEMPTS);
         session.removeAttribute(KEY_OTP_VERIFIED);
-    }
-
-    private static String generateOtp() {
-        return String.format("%06d", RANDOM.nextInt(1_000_000));
     }
 }

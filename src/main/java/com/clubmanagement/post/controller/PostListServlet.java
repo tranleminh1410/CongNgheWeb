@@ -32,7 +32,7 @@ public class PostListServlet extends HttpServlet {
             if (!idParam.isEmpty()) {
                 try {
                     int postId = Integer.parseInt(idParam);
-                    Post detailPost = postBO.findPublishedDetailAndIncrementView(postId);
+                    Post detailPost = postBO.findPublishedDetail(postId);
                     if (detailPost != null) {
                         request.setAttribute("detailPost", detailPost);
                     }

@@ -4,8 +4,7 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
 
-import com.clubmanagement.application.bo.ApplicationBO;
-import com.clubmanagement.common.bo.ActionResult;
+import com.clubmanagement.common.bo.BoResult;
 import com.clubmanagement.common.session.SessionUser;
 import com.clubmanagement.member.bean.Member;
 import com.clubmanagement.member.bo.MemberBO;
@@ -26,7 +25,6 @@ public class AdminMemberServlet extends HttpServlet {
     private static final String FLASH_ERROR = "memberFlashError";
 
     private final MemberBO memberBO = new MemberBO();
-    private final ApplicationBO applicationBO = new ApplicationBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -54,7 +52,7 @@ public class AdminMemberServlet extends HttpServlet {
         try {
             List<Member> members = memberBO.search(keyword, faculty, status);
             List<String> faculties = memberBO.findDistinctFaculties();
-            int pendingCount = applicationBO.countPending();
+            int pendingCount = memberBO.countPendingApplications();
 
             if (!editIdParam.isEmpty()) {
                 try {
@@ -93,12 +91,14 @@ public class AdminMemberServlet extends HttpServlet {
         String action = trimParam(request.getParameter("action"));
 
         try {
+            BoResult result;
             switch (action) {
-                case "create" -> handleCreate(request, session);
-                case "update" -> handleUpdate(request, session);
-                case "softDelete" -> handleSoftDelete(request, session);
-                default -> session.setAttribute(FLASH_ERROR, "Thao tác không hợp lệ.");
+                case "create" -> result = memberBO.create(buildForm(request));
+                case "update" -> result = handleUpdate(request);
+                case "softDelete" -> result = handleSoftDelete(request, session);
+                default -> result = BoResult.error("Thao tác không hợp lệ.");
             }
+            session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
         } catch (SQLException e) {
             throw new ServletException("Loi khi cap nhat thanh vien", e);
         }
@@ -106,60 +106,46 @@ public class AdminMemberServlet extends HttpServlet {
         response.sendRedirect(request.getContextPath() + "/admin/members");
     }
 
-    private void handleCreate(HttpServletRequest request, HttpSession session) throws SQLException {
-        ActionResult result = memberBO.createMember(
-                trimParam(request.getParameter("email")),
-                trimParam(request.getParameter("studentCode")),
-                trimParam(request.getParameter("fullName")),
-                trimParam(request.getParameter("className")),
-                trimParam(request.getParameter("faculty")),
-                trimParam(request.getParameter("position")),
-                trimParam(request.getParameter("department")),
-                trimParam(request.getParameter("phone")),
-                trimParam(request.getParameter("birthDate")),
-                request.getParameter("password"));
-        applyFlash(session, result);
-    }
-
-    private void handleUpdate(HttpServletRequest request, HttpSession session) throws SQLException {
+    private BoResult handleUpdate(HttpServletRequest request) throws SQLException {
         int memberId;
         try {
             memberId = Integer.parseInt(request.getParameter("memberId"));
         } catch (NumberFormatException e) {
-            session.setAttribute(FLASH_ERROR, "Mã thành viên không hợp lệ.");
-            return;
+            return BoResult.error("Mã thành viên không hợp lệ.");
         }
 
-        ActionResult result = memberBO.updateMemberByAdmin(
-                memberId,
-                trimParam(request.getParameter("studentCode")),
-                trimParam(request.getParameter("fullName")),
-                trimParam(request.getParameter("className")),
-                trimParam(request.getParameter("faculty")),
-                trimParam(request.getParameter("position")),
-                trimParam(request.getParameter("department")),
-                trimParam(request.getParameter("status")),
-                trimParam(request.getParameter("contactEmail")),
-                trimParam(request.getParameter("phone")),
-                trimParam(request.getParameter("birthDate")));
-        applyFlash(session, result);
+        MemberBO.Form form = buildForm(request);
+        form.setMemberId(memberId);
+        return memberBO.update(form);
     }
 
-    private void handleSoftDelete(HttpServletRequest request, HttpSession session) throws SQLException {
+    private BoResult handleSoftDelete(HttpServletRequest request, HttpSession session) throws SQLException {
         int memberId;
         try {
             memberId = Integer.parseInt(request.getParameter("memberId"));
         } catch (NumberFormatException e) {
-            session.setAttribute(FLASH_ERROR, "Mã thành viên không hợp lệ.");
-            return;
+            return BoResult.error("Mã thành viên không hợp lệ.");
         }
 
         Integer currentUserId = (Integer) session.getAttribute(SessionUser.ATTR_USER_ID);
-        applyFlash(session, memberBO.softDeleteMember(memberId, currentUserId));
+        return memberBO.softDelete(memberId, currentUserId != null ? currentUserId.intValue() : 0);
     }
 
-    private static void applyFlash(HttpSession session, ActionResult result) {
-        session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
+    private MemberBO.Form buildForm(HttpServletRequest request) {
+        MemberBO.Form form = new MemberBO.Form();
+        form.setEmail(request.getParameter("email"));
+        form.setStudentCode(request.getParameter("studentCode"));
+        form.setFullName(request.getParameter("fullName"));
+        form.setClassName(request.getParameter("className"));
+        form.setFaculty(request.getParameter("faculty"));
+        form.setPosition(request.getParameter("position"));
+        form.setDepartment(request.getParameter("department"));
+        form.setPhone(request.getParameter("phone"));
+        form.setBirthDateRaw(request.getParameter("birthDate"));
+        form.setPassword(request.getParameter("password"));
+        form.setStatus(request.getParameter("status"));
+        form.setContactEmail(request.getParameter("contactEmail"));
+        return form;
     }
 
     private static String trimParam(String value) {

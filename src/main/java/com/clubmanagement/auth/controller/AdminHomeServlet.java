@@ -3,7 +3,8 @@ package com.clubmanagement.auth.controller;
 import java.io.IOException;
 import java.sql.SQLException;
 
-import com.clubmanagement.common.dao.DashboardDAO;
+import com.clubmanagement.common.bo.DashboardBO;
+import com.clubmanagement.common.bo.DashboardBO.Summary;
 import com.clubmanagement.common.security.CsrfTokenUtil;
 
 import jakarta.servlet.ServletException;
@@ -17,18 +18,19 @@ public class AdminHomeServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    private final DashboardDAO dashboardDAO = new DashboardDAO();
+    private final DashboardBO dashboardBO = new DashboardBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
         try {
-            request.setAttribute("totalMembers", Integer.valueOf(dashboardDAO.countTotalMembers()));
-            request.setAttribute("activeMembers", Integer.valueOf(dashboardDAO.countActiveMembers()));
-            request.setAttribute("pendingApplications", Integer.valueOf(dashboardDAO.countPendingApplications()));
-            request.setAttribute("openActivities", Integer.valueOf(dashboardDAO.countOpenActivities()));
-            request.setAttribute("totalPosts", Integer.valueOf(dashboardDAO.countTotalPosts()));
+            Summary summary = dashboardBO.getSummary();
+            request.setAttribute("totalMembers", Integer.valueOf(summary.getTotalMembers()));
+            request.setAttribute("activeMembers", Integer.valueOf(summary.getActiveMembers()));
+            request.setAttribute("pendingApplications", Integer.valueOf(summary.getPendingApplications()));
+            request.setAttribute("openActivities", Integer.valueOf(summary.getOpenActivities()));
+            request.setAttribute("totalPosts", Integer.valueOf(summary.getTotalPosts()));
         } catch (SQLException e) {
             throw new ServletException("Loi khi tai thong ke tong quan Dashboard", e);
         }

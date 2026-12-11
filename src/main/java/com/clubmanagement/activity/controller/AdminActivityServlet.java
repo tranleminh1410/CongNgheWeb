@@ -5,12 +5,13 @@ import java.sql.SQLException;
 import java.util.List;
 
 import com.clubmanagement.activity.bean.Activity;
+import com.clubmanagement.activity.bean.Registration;
 import com.clubmanagement.activity.bo.ActivityBO;
 import com.clubmanagement.activity.bo.RegistrationBO;
-import com.clubmanagement.activity.bo.RegistrationBO.ActivityRegistrationSummary;
-import com.clubmanagement.common.bo.ActionResult;
+import com.clubmanagement.activity.bo.RegistrationBO.ActivityStats;
+import com.clubmanagement.common.bo.BoResult;
+import com.clubmanagement.common.bo.BusinessException;
 import com.clubmanagement.common.session.SessionUser;
-import com.clubmanagement.common.upload.ImageUploadUtil;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -80,12 +81,14 @@ public class AdminActivityServlet extends HttpServlet {
                     int regActId = Integer.parseInt(regActivityIdParam);
                     Activity regActivity = activityBO.findById(regActId);
                     if (regActivity != null) {
-                        ActivityRegistrationSummary summary = registrationBO.getActivityRegistrationSummary(regActId);
+                        List<Registration> registrations = registrationBO.findByActivityId(regActId);
+                        ActivityStats stats = registrationBO.statsOf(registrations);
+
                         request.setAttribute("regActivity", regActivity);
-                        request.setAttribute("registrations", summary.registrations());
-                        request.setAttribute("activeRegCount", Long.valueOf(summary.activeRegCount()));
-                        request.setAttribute("attendedCount", Long.valueOf(summary.attendedCount()));
-                        request.setAttribute("attendanceRate", Long.valueOf(summary.attendanceRate()));
+                        request.setAttribute("registrations", registrations);
+                        request.setAttribute("activeRegCount", Long.valueOf(stats.getActiveRegCount()));
+                        request.setAttribute("attendedCount", Long.valueOf(stats.getAttendedCount()));
+                        request.setAttribute("attendanceRate", Long.valueOf(stats.getAttendanceRate()));
                     }
                 } catch (NumberFormatException ignored) {
                 }
@@ -156,24 +159,14 @@ public class AdminActivityServlet extends HttpServlet {
 
     private void handleCreate(HttpServletRequest request, HttpSession session, int adminUserId)
             throws SQLException, IOException, ServletException {
-        String coverImageUrl = resolveCoverImage(request, session, null);
-        if (coverImageUrl == INVALID_UPLOAD) {
-            return;
+        ActivityBO.Form form = buildForm(request, null);
+        try {
+            Activity activity = activityBO.create(form, adminUserId);
+            session.setAttribute(FLASH_SUCCESS,
+                    "Đã tạo hoạt động \"" + activity.getActivityName() + "\" thành công.");
+        } catch (BusinessException e) {
+            session.setAttribute(FLASH_ERROR, e.getMessage());
         }
-
-        ActionResult result = activityBO.create(
-                trimParam(request.getParameter("activityName")),
-                trimParam(request.getParameter("category")),
-                trimParam(request.getParameter("location")),
-                trimParam(request.getParameter("description")),
-                trimParam(request.getParameter("status")),
-                trimParam(request.getParameter("time")),
-                trimParam(request.getParameter("registrationOpenDate")),
-                trimParam(request.getParameter("registrationDeadline")),
-                trimParam(request.getParameter("maxParticipants")),
-                coverImageUrl,
-                adminUserId);
-        applyFlash(session, result);
     }
 
     private void handleUpdate(HttpServletRequest request, HttpSession session)
@@ -195,24 +188,34 @@ public class AdminActivityServlet extends HttpServlet {
         String fallbackCover = "1".equals(request.getParameter("removeCoverImage"))
                 ? null
                 : existing.getCoverImageUrl();
-        String coverImageUrl = resolveCoverImage(request, session, fallbackCover);
-        if (coverImageUrl == INVALID_UPLOAD) {
-            return;
-        }
 
-        ActionResult result = activityBO.update(
-                activityId,
-                trimParam(request.getParameter("activityName")),
-                trimParam(request.getParameter("category")),
-                trimParam(request.getParameter("location")),
-                trimParam(request.getParameter("description")),
-                trimParam(request.getParameter("status")),
-                trimParam(request.getParameter("time")),
-                trimParam(request.getParameter("registrationOpenDate")),
-                trimParam(request.getParameter("registrationDeadline")),
-                trimParam(request.getParameter("maxParticipants")),
-                coverImageUrl);
-        applyFlash(session, result);
+        ActivityBO.Form form = buildForm(request, fallbackCover);
+        try {
+            BoResult result = activityBO.update(activityId, form);
+            session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
+        } catch (BusinessException e) {
+            session.setAttribute(FLASH_ERROR, e.getMessage());
+        }
+    }
+
+    private ActivityBO.Form buildForm(HttpServletRequest request, String existingCoverUrl)
+            throws IOException, ServletException {
+        ActivityBO.Form form = new ActivityBO.Form();
+        form.setActivityName(request.getParameter("activityName"));
+        form.setCategory(request.getParameter("category"));
+        form.setLocation(request.getParameter("location"));
+        form.setDescription(request.getParameter("description"));
+        form.setStatus(request.getParameter("status"));
+        form.setTimeRaw(request.getParameter("time"));
+        form.setOpenDateRaw(request.getParameter("registrationOpenDate"));
+        form.setDeadlineRaw(request.getParameter("registrationDeadline"));
+        form.setMaxParticipantsRaw(request.getParameter("maxParticipants"));
+        form.setExistingCoverUrl(existingCoverUrl);
+        form.setContextPath(request.getContextPath());
+
+        Part coverPart = request.getPart("coverImageFile");
+        form.setCoverPart(coverPart);
+        return form;
     }
 
     private void handleDelete(HttpServletRequest request, HttpSession session) throws SQLException {
@@ -223,7 +226,9 @@ public class AdminActivityServlet extends HttpServlet {
             session.setAttribute(FLASH_ERROR, "Mã hoạt động không hợp lệ.");
             return;
         }
-        applyFlash(session, activityBO.delete(activityId));
+
+        BoResult result = activityBO.delete(activityId);
+        session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
     }
 
     private int handleToggleAttendance(HttpServletRequest request, HttpSession session, int adminUserId)
@@ -239,7 +244,8 @@ public class AdminActivityServlet extends HttpServlet {
         }
 
         boolean attended = "1".equals(request.getParameter("attended"));
-        applyFlash(session, registrationBO.updateAttendance(registrationId, activityId, attended, adminUserId));
+        BoResult result = registrationBO.markAttendance(registrationId, activityId, attended, adminUserId);
+        session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
         return activityId;
     }
 
@@ -253,28 +259,9 @@ public class AdminActivityServlet extends HttpServlet {
             return 0;
         }
 
-        applyFlash(session, registrationBO.updateAllAttendance(activityId, attended, adminUserId));
+        BoResult result = registrationBO.markAllAttendance(activityId, attended, adminUserId);
+        session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
         return activityId;
-    }
-
-    private static final String INVALID_UPLOAD = "__INVALID_UPLOAD__";
-
-    private static String resolveCoverImage(HttpServletRequest request, HttpSession session, String fallbackUrl)
-            throws IOException, ServletException {
-        Part coverPart = request.getPart("coverImageFile");
-        if (coverPart != null && coverPart.getSize() > 0) {
-            try {
-                return ImageUploadUtil.saveImage(coverPart, "activities", request.getContextPath());
-            } catch (IllegalArgumentException e) {
-                session.setAttribute(FLASH_ERROR, e.getMessage());
-                return INVALID_UPLOAD;
-            }
-        }
-        return fallbackUrl;
-    }
-
-    private static void applyFlash(HttpSession session, ActionResult result) {
-        session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
     }
 
     private static String trimParam(String value) {

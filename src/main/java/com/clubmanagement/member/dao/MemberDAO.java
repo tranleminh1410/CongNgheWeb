@@ -248,14 +248,6 @@ public class MemberDAO {
             conn.setAutoCommit(false);
 
             try {
-                if (userDAO.existsByEmail(conn, user.getEmail())) {
-                    throw new IllegalStateException("Email da ton tai trong he thong");
-                }
-                if (member.getStudentCode() != null && !member.getStudentCode().isBlank()
-                        && existsByStudentCode(conn, member.getStudentCode())) {
-                    throw new IllegalStateException("MSSV da ton tai trong he thong");
-                }
-
                 int userId = userDAO.insert(conn, user);
                 member.setUserId(userId);
                 int memberId = insert(conn, member);

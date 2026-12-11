@@ -5,7 +5,6 @@ import java.sql.SQLException;
 
 import com.clubmanagement.application.bean.MemberApplication;
 import com.clubmanagement.application.bo.ApplicationBO;
-import com.clubmanagement.application.bo.ApplicationBO.SubmitOutcome;
 import com.clubmanagement.common.security.CsrfTokenUtil;
 
 import jakarta.servlet.ServletException;
@@ -56,38 +55,36 @@ public class ApplyServlet extends HttpServlet {
             return;
         }
 
-        String studentCode = trimParam(request.getParameter("studentCode"));
-        String fullName = trimParam(request.getParameter("fullName"));
-        String className = trimParam(request.getParameter("className"));
-        String faculty = trimParam(request.getParameter("faculty"));
-        String birthDateRaw = trimParam(request.getParameter("birthDate"));
-        String contactEmail = trimParam(request.getParameter("contactEmail"));
-        String phone = trimParam(request.getParameter("phone"));
-        String note = trimParam(request.getParameter("note"));
+        ApplicationBO.Form form = new ApplicationBO.Form();
+        form.setStudentCode(trimParam(request.getParameter("studentCode")));
+        form.setFullName(trimParam(request.getParameter("fullName")));
+        form.setClassName(trimParam(request.getParameter("className")));
+        form.setFaculty(trimParam(request.getParameter("faculty")));
+        form.setBirthDateRaw(trimParam(request.getParameter("birthDate")));
+        form.setContactEmail(trimParam(request.getParameter("contactEmail")));
+        form.setPhone(trimParam(request.getParameter("phone")));
+        form.setNote(trimParam(request.getParameter("note")));
 
-        request.setAttribute("studentCode", studentCode);
-        request.setAttribute("fullName", fullName);
-        request.setAttribute("className", className);
-        request.setAttribute("faculty", faculty);
-        request.setAttribute("birthDate", birthDateRaw);
-        request.setAttribute("contactEmail", contactEmail);
-        request.setAttribute("phone", phone);
-        request.setAttribute("note", note);
+        request.setAttribute("studentCode", form.getStudentCode());
+        request.setAttribute("fullName", form.getFullName());
+        request.setAttribute("className", form.getClassName());
+        request.setAttribute("faculty", form.getFaculty());
+        request.setAttribute("birthDate", form.getBirthDateRaw());
+        request.setAttribute("contactEmail", form.getContactEmail());
+        request.setAttribute("phone", form.getPhone());
+        request.setAttribute("note", form.getNote());
         request.setAttribute("csrfToken", CsrfTokenUtil.getOrCreateToken(session));
 
         try {
-            SubmitOutcome outcome = applicationBO.submitApplication(
-                    studentCode, fullName, className, faculty,
-                    birthDateRaw, contactEmail, phone, note);
-
-            if (!outcome.success()) {
-                request.setAttribute("error", outcome.errorMessage());
+            ApplicationBO.SubmitResult result = applicationBO.submit(form);
+            if (!result.isSuccess()) {
+                request.setAttribute("error", result.getError());
                 request.getRequestDispatcher("/WEB-INF/views/application/apply.jsp")
                         .forward(request, response);
                 return;
             }
 
-            session.setAttribute(FLASH_SUBMITTED_APP, outcome.application());
+            session.setAttribute(FLASH_SUBMITTED_APP, result.getApplication());
             response.sendRedirect(request.getContextPath() + "/apply?submitted=1");
 
         } catch (SQLException e) {

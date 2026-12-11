@@ -8,7 +8,7 @@ import java.util.List;
 
 import com.clubmanagement.application.bean.MemberApplication;
 import com.clubmanagement.application.bo.ApplicationBO;
-import com.clubmanagement.common.bo.ActionResult;
+import com.clubmanagement.common.bo.BoResult;
 import com.clubmanagement.common.session.SessionUser;
 
 import jakarta.servlet.ServletException;
@@ -102,15 +102,15 @@ public class AdminApplicationServlet extends HttpServlet {
         String reviewNote = request.getParameter("reviewNote");
 
         try {
-            ActionResult result;
+            BoResult result;
             if ("approve".equals(action)) {
                 result = applicationBO.approve(applicationId, adminUserId, reviewNote);
             } else if ("reject".equals(action)) {
                 result = applicationBO.reject(applicationId, adminUserId, reviewNote);
             } else {
-                result = ActionResult.fail("Thao tác không hợp lệ.");
+                result = BoResult.error("Thao tác không hợp lệ.");
             }
-            session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
+            session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
         } catch (SQLException e) {
             throw new ServletException("Loi khi xu ly duyet/tu choi ho so", e);
         }

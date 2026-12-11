@@ -4,9 +4,9 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
 
-import com.clubmanagement.common.bo.ActionResult;
+import com.clubmanagement.common.bo.BoResult;
+import com.clubmanagement.common.bo.BusinessException;
 import com.clubmanagement.common.session.SessionUser;
-import com.clubmanagement.common.upload.ImageUploadUtil;
 import com.clubmanagement.post.bean.Post;
 import com.clubmanagement.post.bo.PostBO;
 
@@ -31,7 +31,6 @@ public class AdminPostServlet extends HttpServlet {
 
     private static final String FLASH_SUCCESS = "adminPostFlashSuccess";
     private static final String FLASH_ERROR = "adminPostFlashError";
-    private static final String INVALID_UPLOAD = "__INVALID_UPLOAD__";
 
     private final PostBO postBO = new PostBO();
 
@@ -119,22 +118,14 @@ public class AdminPostServlet extends HttpServlet {
 
     private void handleCreate(HttpServletRequest request, HttpSession session, int adminUserId)
             throws SQLException, IOException, ServletException {
-        String coverImageUrl = resolveCoverImage(request, session, null);
-        if (INVALID_UPLOAD.equals(coverImageUrl)) {
-            return;
+        PostBO.Form form = buildForm(request, null);
+        try {
+            Post post = postBO.create(form, adminUserId);
+            session.setAttribute(FLASH_SUCCESS,
+                    "Đã đăng bài viết \"" + post.getTitle() + "\" thành công.");
+        } catch (BusinessException e) {
+            session.setAttribute(FLASH_ERROR, e.getMessage());
         }
-
-        ActionResult result = postBO.create(
-                trimParam(request.getParameter("title")),
-                trimParam(request.getParameter("category")),
-                trimParam(request.getParameter("summary")),
-                trimParam(request.getParameter("content")),
-                trimParam(request.getParameter("tags")),
-                trimParam(request.getParameter("status")),
-                "1".equals(request.getParameter("pinned")),
-                coverImageUrl,
-                adminUserId);
-        applyFlash(session, result);
     }
 
     private void handleUpdate(HttpServletRequest request, HttpSession session)
@@ -156,22 +147,34 @@ public class AdminPostServlet extends HttpServlet {
         String fallbackCover = "1".equals(request.getParameter("removeCoverImage"))
                 ? null
                 : existing.getCoverImageUrl();
-        String coverImageUrl = resolveCoverImage(request, session, fallbackCover);
-        if (INVALID_UPLOAD.equals(coverImageUrl)) {
-            return;
-        }
 
-        ActionResult result = postBO.update(
-                postId,
-                trimParam(request.getParameter("title")),
-                trimParam(request.getParameter("category")),
-                trimParam(request.getParameter("summary")),
-                trimParam(request.getParameter("content")),
-                trimParam(request.getParameter("tags")),
-                trimParam(request.getParameter("status")),
-                "1".equals(request.getParameter("pinned")),
-                coverImageUrl);
-        applyFlash(session, result);
+        PostBO.Form form = buildForm(request, fallbackCover);
+        form.setPostId(postId);
+
+        try {
+            BoResult result = postBO.update(form);
+            session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
+        } catch (BusinessException e) {
+            session.setAttribute(FLASH_ERROR, e.getMessage());
+        }
+    }
+
+    private PostBO.Form buildForm(HttpServletRequest request, String existingCoverUrl)
+            throws IOException, ServletException {
+        PostBO.Form form = new PostBO.Form();
+        form.setTitle(request.getParameter("title"));
+        form.setCategory(request.getParameter("category"));
+        form.setSummary(request.getParameter("summary"));
+        form.setContent(request.getParameter("content"));
+        form.setTags(request.getParameter("tags"));
+        form.setStatus(request.getParameter("status"));
+        form.setPinned("1".equals(request.getParameter("pinned")));
+        form.setExistingCoverUrl(existingCoverUrl);
+        form.setContextPath(request.getContextPath());
+
+        Part coverPart = request.getPart("coverImageFile");
+        form.setCoverPart(coverPart);
+        return form;
     }
 
     private void handleTogglePin(HttpServletRequest request, HttpSession session) throws SQLException {
@@ -182,7 +185,10 @@ public class AdminPostServlet extends HttpServlet {
             session.setAttribute(FLASH_ERROR, "Mã bài viết không hợp lệ.");
             return;
         }
-        applyFlash(session, postBO.togglePin(postId, "1".equals(request.getParameter("pinned"))));
+
+        boolean pinned = "1".equals(request.getParameter("pinned"));
+        BoResult result = postBO.togglePin(postId, pinned);
+        session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
     }
 
     private void handleDelete(HttpServletRequest request, HttpSession session) throws SQLException {
@@ -193,25 +199,9 @@ public class AdminPostServlet extends HttpServlet {
             session.setAttribute(FLASH_ERROR, "Mã bài viết không hợp lệ.");
             return;
         }
-        applyFlash(session, postBO.delete(postId));
-    }
 
-    private static String resolveCoverImage(HttpServletRequest request, HttpSession session, String fallbackUrl)
-            throws IOException, ServletException {
-        Part coverPart = request.getPart("coverImageFile");
-        if (coverPart != null && coverPart.getSize() > 0) {
-            try {
-                return ImageUploadUtil.saveImage(coverPart, "posts", request.getContextPath());
-            } catch (IllegalArgumentException e) {
-                session.setAttribute(FLASH_ERROR, e.getMessage());
-                return INVALID_UPLOAD;
-            }
-        }
-        return fallbackUrl;
-    }
-
-    private static void applyFlash(HttpSession session, ActionResult result) {
-        session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
+        BoResult result = postBO.delete(postId);
+        session.setAttribute(result.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR, result.getMessage());
     }
 
     private static String trimParam(String value) {

@@ -10,9 +10,9 @@ import com.clubmanagement.activity.bean.Activity;
 import com.clubmanagement.activity.bean.Registration;
 import com.clubmanagement.activity.bo.ActivityBO;
 import com.clubmanagement.activity.bo.RegistrationBO;
-import com.clubmanagement.auth.bean.AccountStatus;
-import com.clubmanagement.auth.dao.UserDAO;
-import com.clubmanagement.common.bo.ActionResult;
+import com.clubmanagement.activity.bo.RegistrationBO.RegisterResult;
+import com.clubmanagement.auth.bo.AuthBO;
+import com.clubmanagement.common.bo.BoResult;
 import com.clubmanagement.common.security.CsrfTokenUtil;
 import com.clubmanagement.common.session.SessionUser;
 
@@ -33,7 +33,7 @@ public class ActivityListServlet extends HttpServlet {
 
     private final ActivityBO activityBO = new ActivityBO();
     private final RegistrationBO registrationBO = new RegistrationBO();
-    private final UserDAO userDAO = new UserDAO();
+    private final AuthBO authBO = new AuthBO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -71,7 +71,7 @@ public class ActivityListServlet extends HttpServlet {
         try {
             List<Activity> activities = activityBO.search(q, category, status);
             Set<Integer> registeredIds = (memberId != null)
-                    ? registrationBO.findActiveRegisteredActivityIdsByMember(memberId)
+                    ? registrationBO.findActiveActivityIdsByMember(memberId)
                     : Collections.emptySet();
 
             if (!idParam.isEmpty()) {
@@ -123,8 +123,7 @@ public class ActivityListServlet extends HttpServlet {
         }
 
         try {
-            AccountStatus accountStatus = userDAO.findAccountStatusByUserId(userId);
-            if (accountStatus == null || !accountStatus.isActive()) {
+            if (!authBO.isAccountActive(userId)) {
                 session.invalidate();
                 response.sendRedirect(request.getContextPath() + "/login");
                 return;
@@ -155,15 +154,33 @@ public class ActivityListServlet extends HttpServlet {
         }
 
         try {
-            ActionResult result;
-            if ("register".equals(action)) {
-                result = registrationBO.register(memberId, activityId);
-            } else if ("cancel".equals(action)) {
-                result = registrationBO.cancel(memberId, activityId);
-            } else {
-                result = ActionResult.fail("Thao tác không hợp lệ.");
+            Activity activity = activityBO.findById(activityId);
+            if (activity == null) {
+                session.setAttribute(FLASH_ERROR, "Hoạt động không tồn tại.");
+                response.sendRedirect(request.getContextPath() + "/activities");
+                return;
             }
-            session.setAttribute(result.success() ? FLASH_SUCCESS : FLASH_ERROR, result.message());
+
+            if ("register".equals(action)) {
+                RegisterResult result = registrationBO.register(memberId, activityId);
+                switch (result) {
+                    case SUCCESS -> session.setAttribute(FLASH_SUCCESS,
+                            "Đăng ký tham gia hoạt động \"" + activity.getActivityName() + "\" thành công!");
+                    case NOT_FOUND -> session.setAttribute(FLASH_ERROR, "Hoạt động không tồn tại.");
+                    case NOT_OPEN -> session.setAttribute(FLASH_ERROR, "Hoạt động này hiện không mở đăng ký.");
+                    case NOT_STARTED -> session.setAttribute(FLASH_ERROR, "Chưa đến thời gian mở đăng ký cho hoạt động này.");
+                    case DEADLINE_PASSED -> session.setAttribute(FLASH_ERROR, "Đã quá hạn đăng ký tham gia hoạt động này.");
+                    case ALREADY_REGISTERED -> session.setAttribute(FLASH_ERROR, "Bạn đã đăng ký hoạt động này rồi.");
+                    case FULL -> session.setAttribute(FLASH_ERROR, "Hoạt động đã đủ số lượng thành viên tối đa.");
+                }
+            } else if ("cancel".equals(action)) {
+                BoResult cancelResult = registrationBO.cancel(memberId, activityId);
+                session.setAttribute(
+                        cancelResult.isSuccess() ? FLASH_SUCCESS : FLASH_ERROR,
+                        cancelResult.getMessage());
+            } else {
+                session.setAttribute(FLASH_ERROR, "Thao tác không hợp lệ.");
+            }
         } catch (SQLException e) {
             throw new ServletException("Loi khi xu ly dang ky hoat dong", e);
         }
